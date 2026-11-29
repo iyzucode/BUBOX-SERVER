@@ -49,14 +49,16 @@ public record AdminFacetsDto(
 );
 
 public record AdminBoardSummaryDto(
-    /// <summary>Jumlah baris (hari kirim atau pesanan) di daftar.</summary>
+    /// <summary>Jumlah baris aktif (hari kirim atau pesanan, tanpa yang batal) di periode + filter, tidak ikut tab.</summary>
     int Rows,
     int Orders,
     int Portions,
     /// <summary>Omzet dari pesanan yang sudah dibayar (tanpa yang dibatalkan).</summary>
     decimal PaidRevenue,
     int AwaitingPayment,
-    int NeedsAttention
+    int NeedsAttention,
+    /// <summary>Baris (hari kirim / pesanan) yang batal atau kedaluwarsa; tidak termasuk Rows.</summary>
+    int Cancelled = 0
 );
 
 /// <summary>Satu hari kirim di tampilan "Per Hari Kirim".</summary>

@@ -74,7 +74,7 @@ public class AdminOrderBoardService(
     private const string None = "NONE";
     private const int MaxRangeDays = 93;
     private const int MaxBulkItems = 200;
-    private static readonly int[] AllowedPageSizes = [10, 20, 50, 100];
+    private static readonly int[] AllowedPageSizes = [10, 20, 25, 50, 100];
 
     private static readonly HashSet<string> CancelledOrderStatuses =
     [
@@ -111,14 +111,19 @@ public class AdminOrderBoardService(
         var list = await BuildDayListAsync(request);
         var (filter, listed) = (list.Filter, list.Listed);
 
+        // Ringkasan dari seluruh hasil periode + filter + pencarian (tidak ikut tab aktif) agar angkanya stabil;
+        // yang batal / kedaluwarsa dihitung terpisah, tidak ikut jumlah pengiriman & porsi
+        var all = list.Filtered;
+        var activeDays = all.Where(r => !IsCancelled(r.Row)).ToList();
         var summary = new AdminBoardSummaryDto(
-            Rows: listed.Count,
-            Orders: listed.Select(r => r.Row.OrderId).Distinct().Count(),
-            Portions: listed.Where(r => !IsCancelled(r.Row)).Sum(r => r.Portions),
-            PaidRevenue: listed.Where(r => PaidOrderStatuses.Contains(r.Row.OrderStatus) && !CancelledDayStatuses.Contains(r.Row.DayStatus))
+            Rows: activeDays.Count,
+            Orders: activeDays.Select(r => r.Row.OrderId).Distinct().Count(),
+            Portions: activeDays.Sum(r => r.Portions),
+            PaidRevenue: all.Where(r => PaidOrderStatuses.Contains(r.Row.OrderStatus) && !CancelledDayStatuses.Contains(r.Row.DayStatus))
                 .Sum(r => r.Row.DaySubtotal),
-            AwaitingPayment: listed.Count(r => InDayTab(r, AdminBoardTabs.AwaitingPayment)),
-            NeedsAttention: listed.Count(r => r.NeedsAttention));
+            AwaitingPayment: all.Count(r => InDayTab(r, AdminBoardTabs.AwaitingPayment)),
+            NeedsAttention: all.Count(r => r.NeedsAttention),
+            Cancelled: all.Count - activeDays.Count);
 
         // Rekap dapur: seluruh hari yang lolos filter (bukan hanya tab aktif), sudah dibayar & belum batal
         var production = Production(list.Filtered.Where(r => OrderDayStatusCodes.Production.Contains(r.Row.DayStatus)));
@@ -144,13 +149,17 @@ public class AdminOrderBoardService(
         var list = await BuildOrderListAsync(request);
         var (filter, listed) = (list.Filter, list.Listed);
 
+        // Sama seperti per hari kirim: dari seluruh hasil filter, pesanan batal / kedaluwarsa dihitung terpisah
+        var all = list.Filtered;
+        var activeOrders = all.Where(o => !CancelledOrderStatuses.Contains(o.Dto.OrderStatus)).ToList();
         var summary = new AdminBoardSummaryDto(
-            Rows: listed.Count,
-            Orders: listed.Count,
-            Portions: listed.Sum(o => o.Dto.Portions),
-            PaidRevenue: listed.Where(o => PaidOrderStatuses.Contains(o.Dto.OrderStatus)).Sum(o => o.Dto.GrandTotal),
-            AwaitingPayment: listed.Count(o => o.Dto.OrderStatus == OrderStatusCodes.AwaitingPayment),
-            NeedsAttention: listed.Count(o => o.Dto.NeedsAttention));
+            Rows: activeOrders.Count,
+            Orders: activeOrders.Count,
+            Portions: activeOrders.Sum(o => o.Dto.Portions),
+            PaidRevenue: all.Where(o => PaidOrderStatuses.Contains(o.Dto.OrderStatus)).Sum(o => o.Dto.GrandTotal),
+            AwaitingPayment: all.Count(o => o.Dto.OrderStatus == OrderStatusCodes.AwaitingPayment),
+            NeedsAttention: all.Count(o => o.Dto.NeedsAttention),
+            Cancelled: all.Count - activeOrders.Count);
 
         var attentionOrders = list.Filtered.Where(o => o.Dto.NeedsAttention).ToList();
         var attention = new AdminAttentionDto(
@@ -489,16 +498,15 @@ public class AdminOrderBoardService(
             r.Row.OutletId?.ToString(), r.CategoryCodes, r.MenuIds, r.PaymentStatus, VoucherKey(r.Row.VoucherCode), r.RefundStatus,
             useDriver: true)).ToList();
 
-        var tabCounts = AdminBoardTabs.DayTabs.ToDictionary(
-            t => t,
-            t => t == AdminBoardTabs.All ? filtered.Count : filtered.Count(r => InDayTab(r, t)));
+        var tabCounts = AdminBoardTabs.DayTabs.ToDictionary(t => t, t => filtered.Count(r => InDayTab(r, t)));
 
-        var listed = filtered.Where(r => filter.Tab == AdminBoardTabs.All || InDayTab(r, filter.Tab)).ToList();
+        var listed = filtered.Where(r => InDayTab(r, filter.Tab)).ToList();
         listed = filter.Sort switch
         {
             "DATE_DESC" => listed.OrderByDescending(r => r.Row.DeliveryDate).ThenBy(r => r.Row.OrderNumber).ToList(),
             "NEWEST" => listed.OrderByDescending(r => r.Row.OrderCreatedAt).ThenBy(r => r.Row.DeliveryDate).ToList(),
             "CUSTOMER" => listed.OrderBy(r => r.Row.CustomerName).ThenBy(r => r.Row.DeliveryDate).ToList(),
+            "CUSTOMER_DESC" => listed.OrderByDescending(r => r.Row.CustomerName).ThenBy(r => r.Row.DeliveryDate).ToList(),
             // Default: tanggal kirim terdekat, yang perlu tindakan didahulukan dalam satu tanggal
             _ => listed.OrderBy(r => r.Row.DeliveryDate).ThenByDescending(r => r.NeedsAttention).ThenBy(r => r.Row.OrderNumber).ToList()
         };
@@ -523,16 +531,18 @@ public class AdminOrderBoardService(
             o.First.OutletId?.ToString(), o.CategoryCodes, o.MenuIds, o.Dto.PaymentStatus, VoucherKey(o.Dto.VoucherCode), o.RefundStatus,
             useDriver: false)).ToList();
 
-        var tabCounts = AdminBoardTabs.OrderTabs.ToDictionary(
-            t => t,
-            t => t == AdminBoardTabs.All ? filtered.Count : filtered.Count(o => InOrderTab(o, t)));
+        var tabCounts = AdminBoardTabs.OrderTabs.ToDictionary(t => t, t => filtered.Count(o => InOrderTab(o, t)));
 
-        var listed = filtered.Where(o => filter.Tab == AdminBoardTabs.All || InOrderTab(o, filter.Tab)).ToList();
+        var listed = filtered.Where(o => InOrderTab(o, filter.Tab)).ToList();
         listed = filter.Sort switch
         {
             "OLDEST" => listed.OrderBy(o => o.Dto.CreatedAt).ToList(),
             "DATE_ASC" => listed.OrderBy(o => o.Dto.FirstDeliveryDate).ThenBy(o => o.Dto.OrderNumber).ToList(),
+            "DATE_DESC" => listed.OrderByDescending(o => o.Dto.FirstDeliveryDate).ThenBy(o => o.Dto.OrderNumber).ToList(),
             "TOTAL_DESC" => listed.OrderByDescending(o => o.Dto.GrandTotal).ThenByDescending(o => o.Dto.CreatedAt).ToList(),
+            "TOTAL_ASC" => listed.OrderBy(o => o.Dto.GrandTotal).ThenByDescending(o => o.Dto.CreatedAt).ToList(),
+            "CUSTOMER" => listed.OrderBy(o => o.Dto.CustomerName).ThenByDescending(o => o.Dto.CreatedAt).ToList(),
+            "CUSTOMER_DESC" => listed.OrderByDescending(o => o.Dto.CustomerName).ThenByDescending(o => o.Dto.CreatedAt).ToList(),
             _ => listed.OrderByDescending(o => o.Dto.CreatedAt).ToList()
         };
 
@@ -755,6 +765,12 @@ public class AdminOrderBoardService(
         }
 
         var row = r.Row;
+        if (tab == AdminBoardTabs.All)
+        {
+            // "Semua" = yang masih aktif; batal / kedaluwarsa punya tab sendiri
+            return !IsCancelled(row);
+        }
+
         var group =
             IsCancelled(row) ? AdminBoardTabs.Cancelled
             : row.OrderStatus == OrderStatusCodes.AwaitingPayment ? AdminBoardTabs.AwaitingPayment
@@ -765,6 +781,7 @@ public class AdminOrderBoardService(
 
     private static bool InOrderTab(OrderAggregate o, string tab) => tab switch
     {
+        AdminBoardTabs.All => !CancelledOrderStatuses.Contains(o.Dto.OrderStatus),
         AdminBoardTabs.Attention => o.Dto.NeedsAttention,
         AdminBoardTabs.Cancelled => CancelledOrderStatuses.Contains(o.Dto.OrderStatus),
         _ => o.Dto.OrderStatus == tab
