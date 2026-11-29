@@ -19,6 +19,7 @@ public class OrderService(
     IPaymentGateway paymentGateway,
     IVoucherService voucherService,
     IOutletRepository outletRepository,
+    IDeliveryRepository deliveryRepository,
     DeliveryCoverageService coverageService,
     OrderStatusEngine statusEngine) : IOrderService
 {
@@ -424,6 +425,19 @@ public class OrderService(
                 Items: items.TryGetValue(d.Id, out var list) ? list : []);
         }).ToList();
 
+        // Pesan Antar: zona efektif hari kirim pertama yang punya zona (alamat sama untuk semua hari)
+        string? zoneName = null;
+        if (order.FulfillmentType == FulfillmentTypes.Delivery && days.Count > 0)
+        {
+            var assignments = (await deliveryRepository.GetDayAssignmentsAsync(days.Select(d => d.Id).ToList()))
+                .Where(a => !string.IsNullOrWhiteSpace(a.ZoneName))
+                .ToDictionary(a => a.OrderDayId, a => a.ZoneName);
+            zoneName = days
+                .OrderBy(d => d.DeliveryDate)
+                .Select(d => assignments.GetValueOrDefault(d.Id))
+                .FirstOrDefault(name => name != null);
+        }
+
         return new OrderDetailDto(
             Id: order.Id,
             OrderNumber: order.OrderNumber,
@@ -453,7 +467,8 @@ public class OrderService(
             ServiceFeePercent: order.ServiceFeePercent,
             TaxAmount: order.TaxAmount,
             TaxPercent: order.TaxPercent,
-            DeliveryFeeNote: order.DeliveryFeeNote);
+            DeliveryFeeNote: order.DeliveryFeeNote,
+            ZoneName: zoneName);
     }
 
     public async Task CancelOrderAsync(Guid orderId, OrderActor actor, string? reason)

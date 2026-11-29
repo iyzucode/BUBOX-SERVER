@@ -201,7 +201,9 @@ public record OrderDetailDto(
     decimal TaxAmount = 0,
     decimal TaxPercent = 0,
     // Keterangan ongkir, mis. "10 hari × Rp 1.500" (null bila gratis / nominal tetap / pesanan lama)
-    string? DeliveryFeeNote = null
+    string? DeliveryFeeNote = null,
+    // Pesan Antar: nama zona pengantaran (null bila Ambil Sendiri / alamat belum masuk zona)
+    string? ZoneName = null
 );
 
 public record ProductionMenuSummaryDto(
