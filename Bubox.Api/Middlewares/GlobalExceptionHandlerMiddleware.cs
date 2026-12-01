@@ -72,6 +72,8 @@ public class GlobalExceptionHandlerMiddleware(RequestDelegate next, ILogger<Glob
             OutletNameExistsException ex => (StatusCodes.Status409Conflict, "OUTLET_NAME_EXISTS", ex.Message),
             OutletInUseException ex => (StatusCodes.Status409Conflict, "OUTLET_IN_USE", ex.Message),
             OutletUnavailableException ex => (StatusCodes.Status400BadRequest, "OUTLET_UNAVAILABLE", ex.Message),
+            InvalidHomeContentException ex => (StatusCodes.Status400BadRequest, "INVALID_HOME_CONTENT", ex.Message),
+            HomeContentNotFoundException ex => (StatusCodes.Status404NotFound, "HOME_CONTENT_NOT_FOUND", ex.Message),
             UnauthorizedAccessException ex => (StatusCodes.Status401Unauthorized, "UNAUTHORIZED", ex.Message),
             _ => (StatusCodes.Status500InternalServerError, "INTERNAL_SERVER_ERROR", "Terjadi kesalahan pada server.")
         };

@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<DeliveryCoverageService>();
         services.AddScoped<IDeliveryAdminService, DeliveryAdminService>();
         services.AddScoped<IOutletService, OutletService>();
+        services.AddScoped<IHomeContentService, HomeContentService>();
         return services;
     }
 }
