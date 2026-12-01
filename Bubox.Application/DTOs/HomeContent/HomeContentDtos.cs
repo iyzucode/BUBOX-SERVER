@@ -1,12 +1,12 @@
 namespace Bubox.Application.DTOs.HomeContent;
 
-/// <summary>Satu konten beranda. ImageUrl berversi (?v=…) sehingga aman di-cache lama.</summary>
+/// <summary>Satu konten beranda. ImageUrl berversi (?v=…) sehingga aman di-cache lama; null untuk ABOUT (teks saja).</summary>
 public record HomeContentDto(
     Guid Id,
     string Section,
     string? Title,
     string? Body,
-    string ImageUrl,
+    string? ImageUrl,
     int SortOrder,
     bool IsActive,
     DateTime UpdatedAt
@@ -18,7 +18,9 @@ public record HomePublishedContentDto(
     IReadOnlyList<HomeContentDto> Pride,
     IReadOnlyList<HomeContentDto> Testimonials,
     // Pop-up promo: promo aktif paling atas (null bila tidak ada)
-    HomeContentDto? Popup = null
+    HomeContentDto? Popup = null,
+    // Tentang kami: teks aktif paling atas (null bila tidak ada)
+    HomeContentDto? About = null
 );
 
 /// <summary>Teks konten dari form admin (multipart). Gambar dikirim sebagai file terpisah.</summary>

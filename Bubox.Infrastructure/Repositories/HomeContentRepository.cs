@@ -50,7 +50,7 @@ public class HomeContentRepository(IDbConnectionFactory connectionFactory) : IHo
             "SELECT COALESCE(MAX(sort_order) + 1, 0) FROM home_contents WHERE section = @Section;", new { Section = section });
     }
 
-    public async Task CreateAsync(HomeContent content, HomeContentImage image)
+    public async Task CreateAsync(HomeContent content, HomeContentImage? image)
     {
         using var connection = connectionFactory.CreateConnection();
         const string sql = """
@@ -67,8 +67,8 @@ public class HomeContentRepository(IDbConnectionFactory connectionFactory) : IHo
             content.Section,
             content.Title,
             content.Body,
-            ImageContentType = image.ContentType,
-            ImageData = image.Data,
+            ImageContentType = image?.ContentType,
+            ImageData = image?.Data,
             content.SortOrder,
             content.IsActive,
             content.CreatedBy,

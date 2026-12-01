@@ -11,6 +11,8 @@ public static class HomeContentSections
     public const string Testimonial = "TESTIMONIAL";
     /// <summary>Pop-up promo saat beranda dibuka: gambar 3:4 saja; yang tampil hanya yang aktif paling atas.</summary>
     public const string Popup = "POPUP";
+    /// <summary>"Tentang kami": teks saja (body), tanpa gambar; yang tampil hanya yang aktif paling atas.</summary>
+    public const string About = "ABOUT";
 
-    public static readonly IReadOnlyList<string> All = [News, Pride, Testimonial, Popup];
+    public static readonly IReadOnlyList<string> All = [News, Pride, Testimonial, Popup, About];
 }

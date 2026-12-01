@@ -8,9 +8,10 @@ public class HomeContent
     public string Section { get; set; } = string.Empty;
     /// <summary>TESTIMONIAL: nama pemberi testimoni. NEWS & PRIDE: null.</summary>
     public string? Title { get; set; }
-    /// <summary>TESTIMONIAL: kutipan. Lainnya: null.</summary>
+    /// <summary>TESTIMONIAL: kutipan. ABOUT: teks tentang kami. Lainnya: null.</summary>
     public string? Body { get; set; }
-    public string ImageContentType { get; set; } = string.Empty;
+    /// <summary>Null hanya untuk ABOUT (teks saja).</summary>
+    public string? ImageContentType { get; set; }
     public int SortOrder { get; set; }
     public bool IsActive { get; set; }
     public Guid? CreatedBy { get; set; }
@@ -22,6 +23,6 @@ public class HomeContent
 /// <summary>Isi gambar konten beranda (dibaca terpisah dari daftar agar daftar tetap ringan).</summary>
 public class HomeContentImage
 {
-    public string ContentType { get; set; } = string.Empty;
-    public byte[] Data { get; set; } = [];
+    public string? ContentType { get; set; }
+    public byte[]? Data { get; set; }
 }
