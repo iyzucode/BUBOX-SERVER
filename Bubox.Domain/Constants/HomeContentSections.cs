@@ -9,6 +9,8 @@ public static class HomeContentSections
     public const string Pride = "PRIDE";
     /// <summary>"Testimoni": foto + nama + kutipan.</summary>
     public const string Testimonial = "TESTIMONIAL";
+    /// <summary>Pop-up promo saat beranda dibuka: gambar 3:4 saja; yang tampil hanya yang aktif paling atas.</summary>
+    public const string Popup = "POPUP";
 
-    public static readonly IReadOnlyList<string> All = [News, Pride, Testimonial];
+    public static readonly IReadOnlyList<string> All = [News, Pride, Testimonial, Popup];
 }

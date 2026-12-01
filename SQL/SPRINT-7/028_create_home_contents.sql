@@ -2,6 +2,7 @@
 --   NEWS        : "Info terbaru"   → carousel banner (gambar saja)
 --   PRIDE       : "Kebanggaan kami" → gambar saja
 --   TESTIMONIAL : "Testimoni"       → foto + nama (title) + kutipan (body)
+--   POPUP       : pop-up promo (ditambahkan di 029)
 --
 -- Gambar disimpan di database (sudah diperkecil di aplikasi admin) seperti user_avatars, supaya tidak
 -- butuh volume file terpisah saat deploy. updated_at dipakai sebagai versi URL gambar (cache-busting).

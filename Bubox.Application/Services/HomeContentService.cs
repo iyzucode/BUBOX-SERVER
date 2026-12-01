@@ -10,7 +10,7 @@ namespace Bubox.Application.Services;
 
 /// <summary>
 /// Konten beranda yang diatur admin: Info terbaru (banner) & Kebanggaan kami (gambar saja),
-/// Testimoni (foto + nama + kutipan).
+/// Testimoni (foto + nama + kutipan), dan Pop-up promo (gambar saja, hanya yang aktif paling atas tampil).
 /// </summary>
 public class HomeContentService(IHomeContentRepository repository, IConfiguration configuration) : IHomeContentService
 {
@@ -32,7 +32,8 @@ public class HomeContentService(IHomeContentRepository repository, IConfiguratio
         return new HomePublishedContentDto(
             News: items.Where(i => i.Section == HomeContentSections.News).ToList(),
             Pride: items.Where(i => i.Section == HomeContentSections.Pride).ToList(),
-            Testimonials: items.Where(i => i.Section == HomeContentSections.Testimonial).ToList());
+            Testimonials: items.Where(i => i.Section == HomeContentSections.Testimonial).ToList(),
+            Popup: items.FirstOrDefault(i => i.Section == HomeContentSections.Popup));
     }
 
     public async Task<HomeContentImageResult?> GetImageAsync(Guid id)
@@ -135,9 +136,10 @@ public class HomeContentService(IHomeContentRepository repository, IConfiguratio
 
         switch (section)
         {
-            // Info terbaru & Kebanggaan kami: gambar saja
+            // Info terbaru, Kebanggaan kami & Pop-up promo: gambar saja
             case HomeContentSections.News:
             case HomeContentSections.Pride:
+            case HomeContentSections.Popup:
                 return (null, null);
 
             default: // Testimoni
