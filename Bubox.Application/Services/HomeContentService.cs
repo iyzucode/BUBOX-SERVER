@@ -10,8 +10,7 @@ namespace Bubox.Application.Services;
 
 /// <summary>
 /// Konten beranda yang diatur admin: Info terbaru (banner) & Kebanggaan kami (gambar saja),
-/// Testimoni (foto + nama + kutipan), Pop-up promo (gambar saja) dan Tentang kami (teks saja);
-/// untuk Pop-up promo & Tentang kami hanya yang aktif paling atas yang tampil.
+/// Testimoni (foto + nama + kutipan), dan Pop-up promo (gambar saja, hanya yang aktif paling atas tampil).
 /// </summary>
 public class HomeContentService(IHomeContentRepository repository, IConfiguration configuration) : IHomeContentService
 {
@@ -21,8 +20,6 @@ public class HomeContentService(IHomeContentRepository repository, IConfiguratio
     private const int NameMax = 60;
     private const int QuoteMin = 5;
     private const int QuoteMax = 280;
-    private const int AboutMin = 20;
-    private const int AboutMax = 600;
 
     public int MaxImageBytes =>
         int.TryParse(configuration["HomeContent:MaxImageBytes"], out var configured) && configured > 0
@@ -36,17 +33,13 @@ public class HomeContentService(IHomeContentRepository repository, IConfiguratio
             News: items.Where(i => i.Section == HomeContentSections.News).ToList(),
             Pride: items.Where(i => i.Section == HomeContentSections.Pride).ToList(),
             Testimonials: items.Where(i => i.Section == HomeContentSections.Testimonial).ToList(),
-            Popup: items.FirstOrDefault(i => i.Section == HomeContentSections.Popup),
-            About: items.FirstOrDefault(i => i.Section == HomeContentSections.About));
+            Popup: items.FirstOrDefault(i => i.Section == HomeContentSections.Popup));
     }
 
     public async Task<HomeContentImageResult?> GetImageAsync(Guid id)
     {
         var image = await repository.GetImageAsync(id);
-        // ABOUT tidak punya gambar
-        return image?.Data is { Length: > 0 } data && image.ContentType is { } contentType
-            ? new HomeContentImageResult(data, contentType)
-            : null;
+        return image is null ? null : new HomeContentImageResult(image.Data, image.ContentType);
     }
 
     public async Task<IReadOnlyList<HomeContentDto>> GetAllAsync() =>
@@ -56,10 +49,7 @@ public class HomeContentService(IHomeContentRepository repository, IConfiguratio
     {
         var section = NormalizeSection(request.Section);
         var (title, body) = ValidateText(section, request.Title, request.Body);
-        // Tentang kami: teks saja, gambar yang terkirim diabaikan. Bagian lain wajib bergambar.
-        var picture = section == HomeContentSections.About
-            ? null
-            : ValidateImage(image) ?? throw new InvalidHomeContentException("Pilih gambar terlebih dahulu.");
+        var picture = ValidateImage(image) ?? throw new InvalidHomeContentException("Pilih gambar terlebih dahulu.");
 
         var nowUtc = DateTime.UtcNow;
         var content = new HomeContent
@@ -68,7 +58,7 @@ public class HomeContentService(IHomeContentRepository repository, IConfiguratio
             Section = section,
             Title = title,
             Body = body,
-            ImageContentType = picture?.ContentType,
+            ImageContentType = picture.ContentType,
             // Konten baru tampil paling belakang; urutan diatur lewat tombol naik/turun
             SortOrder = await repository.GetNextSortOrderAsync(section),
             IsActive = true,
@@ -86,7 +76,7 @@ public class HomeContentService(IHomeContentRepository repository, IConfiguratio
         var content = await repository.GetByIdAsync(id) ?? throw new HomeContentNotFoundException();
         // Bagian tidak bisa dipindah: bentuk kontennya berbeda
         var (title, body) = ValidateText(content.Section, request.Title, request.Body);
-        var picture = content.Section == HomeContentSections.About ? null : ValidateImage(image);
+        var picture = ValidateImage(image);
 
         content.Title = title;
         content.Body = body;
@@ -146,13 +136,6 @@ public class HomeContentService(IHomeContentRepository repository, IConfiguratio
 
         switch (section)
         {
-            case HomeContentSections.About:
-                if (body is null || body.Length < AboutMin || body.Length > AboutMax)
-                {
-                    throw new InvalidHomeContentException($"Teks tentang kami wajib diisi, {AboutMin}-{AboutMax} karakter.");
-                }
-                return (null, body);
-
             // Info terbaru, Kebanggaan kami & Pop-up promo: gambar saja
             case HomeContentSections.News:
             case HomeContentSections.Pride:
@@ -193,9 +176,7 @@ public class HomeContentService(IHomeContentRepository repository, IConfiguratio
         Section: c.Section,
         Title: c.Title,
         Body: c.Body,
-        ImageUrl: c.ImageContentType is null
-            ? null
-            : $"/api/HomeContent/Image/{c.Id}?v={new DateTimeOffset(DateTime.SpecifyKind(c.UpdatedAt, DateTimeKind.Utc)).ToUnixTimeSeconds()}",
+        ImageUrl: $"/api/HomeContent/Image/{c.Id}?v={new DateTimeOffset(DateTime.SpecifyKind(c.UpdatedAt, DateTimeKind.Utc)).ToUnixTimeSeconds()}",
         SortOrder: c.SortOrder,
         IsActive: c.IsActive,
         UpdatedAt: c.UpdatedAt);

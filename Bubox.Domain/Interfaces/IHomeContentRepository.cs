@@ -14,8 +14,7 @@ public interface IHomeContentRepository
     /// <summary>sort_order untuk konten baru di section ini (paling belakang).</summary>
     Task<int> GetNextSortOrderAsync(string section);
 
-    /// <summary>Gambar null hanya untuk ABOUT (teks saja).</summary>
-    Task CreateAsync(HomeContent content, HomeContentImage? image);
+    Task CreateAsync(HomeContent content, HomeContentImage image);
 
     /// <summary>Ubah teks; gambar ikut diganti bila <paramref name="image"/> tidak null.</summary>
     Task UpdateAsync(HomeContent content, HomeContentImage? image);
