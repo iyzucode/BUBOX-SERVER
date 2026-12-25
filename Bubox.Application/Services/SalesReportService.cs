@@ -10,7 +10,8 @@ namespace Bubox.Application.Services;
 /// <summary>
 /// Laporan Penjualan: uang masuk dihitung menurut tanggal bayar, refund menurut tanggal refund dilakukan,
 /// porsi & menu terlaris menurut tanggal kirim.
-/// Ongkir, biaya layanan, dan pajak dipisahkan dari penjualan bersih.
+/// Ongkir, biaya layanan, dan pajak dipisahkan dari penjualan bersih. Laba kotor = penjualan bersih − HPP,
+/// keduanya menurut tanggal bayar.
 /// </summary>
 public class SalesReportService(ISalesReportRepository repository, ISettingsService settingsService) : ISalesReportService
 {
@@ -24,16 +25,16 @@ public class SalesReportService(ISalesReportRepository repository, ISettingsServ
         public DateOnly PreviousTo => From.AddDays(-1);
     }
 
-    public async Task<SalesReportDto> GetReportAsync(SalesReportRequest request)
+    public async Task<SalesReportDto> GetReportAsync(SalesReportRequest request, bool includeProfit)
     {
         var period = await ParseAsync(request);
-        return await BuildAsync(period);
+        return await BuildAsync(period, includeProfit);
     }
 
-    public async Task<AdminExportFile> ExportAsync(SalesReportRequest request)
+    public async Task<AdminExportFile> ExportAsync(SalesReportRequest request, bool includeProfit)
     {
         var period = await ParseAsync(request);
-        var report = await BuildAsync(period);
+        var report = await BuildAsync(period, includeProfit);
         var range = ToRange(period, period.From, period.To);
         var transactions = await repository.GetTransactionsAsync(range);
         var refunds = await repository.GetRefundsAsync(range);
@@ -42,8 +43,8 @@ public class SalesReportService(ISalesReportRepository repository, ISettingsServ
         var file = XlsxWriter.Build(
         [
             SummarySheet(report, period.Fulfillment),
-            DailySheet(report),
-            MenuSheet(report),
+            DailySheet(report, includeProfit),
+            MenuSheet(report, includeProfit),
             TransactionSheet(transactions, tz),
             RefundSheet(refunds, tz)
         ]);
@@ -94,20 +95,24 @@ public class SalesReportService(ISalesReportRepository repository, ISettingsServ
     private static DateTime ToLocal(DateTime utc, TimeZoneInfo tz) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), tz);
 
-    private async Task<SalesReportDto> BuildAsync(Period period)
+    private async Task<SalesReportDto> BuildAsync(Period period, bool includeProfit)
     {
         // Periode ini & pembandingnya berurutan, jadi cukup sekali ambil
         var both = ToRange(period, period.PreviousFrom, period.To);
         var salesTask = repository.GetDailySalesAsync(both);
         var portionTask = repository.GetDailyPortionsAsync(both);
+        var costTask = includeProfit
+            ? repository.GetDailyCostsAsync(both)
+            : Task.FromResult<IReadOnlyList<SalesCostRow>>([]);
         var refundTask = repository.GetRefundsAsync(both);
         var menuTask = repository.GetMenuSalesAsync(ToRange(period, period.From, period.To));
         var pendingTask = repository.GetPendingRefundsAsync(period.Fulfillment);
-        await Task.WhenAll(salesTask, portionTask, refundTask, menuTask, pendingTask);
+        await Task.WhenAll(salesTask, portionTask, costTask, refundTask, menuTask, pendingTask);
 
         var tz = period.Settings.TimeZone;
         var sales = (await salesTask).ToDictionary(r => OrderMapper.ToDateOnly(r.Date));
         var portions = (await portionTask).ToDictionary(r => OrderMapper.ToDateOnly(r.Date), r => r.Portions);
+        var costs = (await costTask).ToDictionary(r => OrderMapper.ToDateOnly(r.Date));
         var refunds = (await refundTask)
             .Select(r => (Date: DateOnly.FromDateTime(ToLocal(r.RefundedAt, tz)), Row: r))
             .ToList();
@@ -121,8 +126,9 @@ public class SalesReportService(ISalesReportRepository repository, ISettingsServ
                 var refund = refundByDate.GetValueOrDefault(date);
                 var menuSales = row?.MenuSales ?? 0;
                 var discount = row?.Discount ?? 0;
+                var net = menuSales - discount - refund;
                 return new SalesDailyDto(date, row?.Orders ?? 0, portions.GetValueOrDefault(date), menuSales, discount, refund,
-                    menuSales - discount - refund);
+                    net, includeProfit ? net - (costs.GetValueOrDefault(date)?.Cost ?? 0) : null);
             })
             .ToList();
 
@@ -136,11 +142,15 @@ public class SalesReportService(ISalesReportRepository repository, ISettingsServ
             Previous: Totals(period.PreviousFrom, period.PreviousTo),
             Daily: daily,
             Menus: (await menuTask)
-                .Select(m => new SalesMenuDto(m.MenuId, m.MenuName, m.CategoryName, m.Portions, m.Sales, m.IsActive))
+                .Select(m => new SalesMenuDto(m.MenuId, m.MenuName, m.CategoryName, m.Portions, m.Sales, m.IsActive,
+                    includeProfit ? m.Sales - m.Cost : null))
                 .ToList(),
             PendingRefundDays: pending.Days,
             PendingRefundAmount: pending.Amount,
-            EstimatedRefunds: refunds.Count(r => r.Date >= period.From && r.Row.IsEstimated));
+            EstimatedRefunds: refunds.Count(r => r.Date >= period.From && r.Row.IsEstimated),
+            PortionsWithoutCost: includeProfit
+                ? costs.Where(c => c.Key >= period.From).Sum(c => c.Value.PortionsWithoutCost)
+                : null);
 
         SalesTotalsDto Totals(DateOnly from, DateOnly to)
         {
@@ -153,6 +163,7 @@ public class SalesReportService(ISalesReportRepository repository, ISettingsServ
             var deliveryFee = rows.Sum(r => r.DeliveryFee);
             var serviceFee = rows.Sum(r => r.ServiceFee);
             var tax = rows.Sum(r => r.Tax);
+            decimal? cost = includeProfit ? costs.Where(c => c.Key >= from && c.Key <= to).Sum(c => c.Value.Cost) : null;
             return new SalesTotalsDto(
                 Orders: orders,
                 Portions: portions.Where(p => p.Key >= from && p.Key <= to).Sum(p => p.Value),
@@ -164,7 +175,9 @@ public class SalesReportService(ISalesReportRepository repository, ISettingsServ
                 DeliveryFee: deliveryFee,
                 ServiceFee: serviceFee,
                 Tax: tax,
-                TotalReceived: net + deliveryFee + serviceFee + tax);
+                TotalReceived: net + deliveryFee + serviceFee + tax,
+                Cost: cost,
+                GrossProfit: net - cost);
         }
     }
 
@@ -202,12 +215,22 @@ public class SalesReportService(ISalesReportRepository repository, ISettingsServ
         sheet.AddRow("Biaya layanan (Rp)", now.ServiceFee, before.ServiceFee);
         sheet.AddRow("Pajak (Rp)", now.Tax, before.Tax);
         sheet.AddRow("Total diterima (Rp)", now.TotalReceived, before.TotalReceived);
+        if (now.GrossProfit != null)
+        {
+            sheet.AddRow("HPP menu (Rp)", -now.Cost, -before.Cost);
+            sheet.AddRow("Laba kotor (Rp)", now.GrossProfit, before.GrossProfit);
+            sheet.AddRow("Margin laba kotor (%)", MarginPercent(now), MarginPercent(before));
+            sheet.AddRow("Porsi tanpa HPP", report.PortionsWithoutCost, null);
+        }
         return sheet;
     }
 
-    private static XlsxSheet DailySheet(SalesReportDto report)
+    private static decimal? MarginPercent(SalesTotalsDto totals) =>
+        totals.NetSales <= 0 ? null : Math.Round((totals.GrossProfit ?? 0) / totals.NetSales * 100, 0, MidpointRounding.AwayFromZero);
+
+    private static XlsxSheet DailySheet(SalesReportDto report, bool includeProfit)
     {
-        var sheet = new XlsxSheet("Per hari",
+        List<XlsxColumn> columns =
         [
             new("Tanggal", XlsxType.Date, 15),
             new("Pesanan lunas", XlsxType.Number, 14, Sum: true),
@@ -216,27 +239,37 @@ public class SalesReportService(ISalesReportRepository repository, ISettingsServ
             new("Voucher (Rp)", XlsxType.Number, 16, Sum: true),
             new("Refund (Rp)", XlsxType.Number, 16, Sum: true),
             new("Penjualan bersih (Rp)", XlsxType.Number, 22, Sum: true)
-        ]);
+        ];
+        if (includeProfit) columns.Add(new("Laba kotor (Rp)", XlsxType.Number, 18, Sum: true));
+
+        var sheet = new XlsxSheet("Per hari", columns);
         foreach (var d in report.Daily)
         {
-            sheet.AddRow(d.Date, d.Orders, d.Portions, d.MenuSales, d.Discount, d.Refund, d.NetSales);
+            List<object?> row = [d.Date, d.Orders, d.Portions, d.MenuSales, d.Discount, d.Refund, d.NetSales];
+            if (includeProfit) row.Add(d.GrossProfit);
+            sheet.AddRow([.. row]);
         }
         return sheet;
     }
 
-    private static XlsxSheet MenuSheet(SalesReportDto report)
+    private static XlsxSheet MenuSheet(SalesReportDto report, bool includeProfit)
     {
-        var sheet = new XlsxSheet("Per menu",
+        List<XlsxColumn> columns =
         [
             new("Menu", Width: 36),
             new("Kategori", Width: 20),
             new("Porsi", XlsxType.Number, 10, Sum: true),
             new("Harga menu (Rp)", XlsxType.Number, 18, Sum: true),
             new("Menu aktif", Width: 12)
-        ]);
+        ];
+        if (includeProfit) columns.Add(new("Laba sebelum voucher (Rp)", XlsxType.Number, 26, Sum: true));
+
+        var sheet = new XlsxSheet("Per menu", columns);
         foreach (var m in report.Menus)
         {
-            sheet.AddRow(m.MenuName, m.CategoryName, m.Portions, m.Sales, m.IsActive ? "Ya" : "Tidak");
+            List<object?> row = [m.MenuName, m.CategoryName, m.Portions, m.Sales, m.IsActive ? "Ya" : "Tidak"];
+            if (includeProfit) row.Add(m.GrossProfit is { } profit ? profit : m.Portions > 0 ? "HPP belum diisi" : null);
+            sheet.AddRow([.. row]);
         }
         return sheet;
     }

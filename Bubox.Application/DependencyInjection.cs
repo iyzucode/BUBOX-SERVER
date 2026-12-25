@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminOrderBoardService, AdminOrderBoardService>();
         services.AddScoped<IKitchenService, KitchenService>();
         services.AddScoped<ISalesReportService, SalesReportService>();
+        services.AddScoped<IMenuCostService, MenuCostService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IVoucherService, VoucherService>();
         services.AddScoped<WilayahCodeResolver>();

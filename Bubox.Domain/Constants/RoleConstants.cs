@@ -9,6 +9,9 @@ public static class RoleConstants
     public const string Owner = "Owner";
     public const string SuperAdmin = "Super Admin";
 
+    /// <summary>Boleh melihat HPP & laba (untuk [Authorize]).</summary>
+    public const string ProfitViewers = $"{Owner},{SuperAdmin}";
+
     public static class Codes
     {
         public const string Customer = "CUSTOMER";

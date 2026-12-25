@@ -33,8 +33,9 @@ public interface IOrderAdminService
 /// <summary>Layar admin Pesanan: daftar per hari kirim / per pesanan dengan filter, tab, ringkasan, & detail.</summary>
 public interface ISalesReportService
 {
-    Task<SalesReportDto> GetReportAsync(SalesReportRequest request);
-    Task<AdminExportFile> ExportAsync(SalesReportRequest request);
+    /// <summary>includeProfit: sertakan HPP & laba (hanya Owner & Super Admin).</summary>
+    Task<SalesReportDto> GetReportAsync(SalesReportRequest request, bool includeProfit);
+    Task<AdminExportFile> ExportAsync(SalesReportRequest request, bool includeProfit);
 }
 
 public interface IAdminOrderBoardService

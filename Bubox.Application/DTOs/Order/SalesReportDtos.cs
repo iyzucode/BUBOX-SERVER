@@ -26,7 +26,11 @@ public record SalesTotalsDto(
     decimal DeliveryFee,
     decimal ServiceFee,
     decimal Tax,
-    decimal TotalReceived
+    decimal TotalReceived,
+    /// <summary>HPP porsi dari pesanan yang dibayar di periode ini, tanpa hari yang dibatalkan. Null = tidak berhak melihat.</summary>
+    decimal? Cost,
+    /// <summary>NetSales − Cost. Null = tidak berhak melihat.</summary>
+    decimal? GrossProfit
 );
 
 /// <summary>Semua angka menurut tanggal bayar / refund, kecuali Portions menurut tanggal kirim.</summary>
@@ -37,7 +41,8 @@ public record SalesDailyDto(
     decimal MenuSales,
     decimal Discount,
     decimal Refund,
-    decimal NetSales
+    decimal NetSales,
+    decimal? GrossProfit
 );
 
 public record SalesMenuDto(
@@ -47,7 +52,9 @@ public record SalesMenuDto(
     int Portions,
     /// <summary>Harga menu × porsi, sebelum voucher.</summary>
     decimal Sales,
-    bool IsActive
+    bool IsActive,
+    /// <summary>Sales − HPP, sebelum voucher. Null = tidak berhak melihat, atau ada porsi yang HPP-nya belum diisi.</summary>
+    decimal? GrossProfit
 );
 
 public record SalesReportDto(
@@ -66,5 +73,7 @@ public record SalesReportDto(
     int PendingRefundDays,
     decimal PendingRefundAmount,
     /// <summary>Refund di periode ini yang nominalnya perkiraan (data lama tanpa nominal).</summary>
-    int EstimatedRefunds
+    int EstimatedRefunds,
+    /// <summary>Porsi yang ikut dihitung di laba periode ini tetapi HPP-nya belum diisi. Null = tidak berhak melihat laba.</summary>
+    int? PortionsWithoutCost
 );

@@ -26,6 +26,15 @@ public class SalesPortionRow
     public int Portions { get; set; }
 }
 
+/// <summary>HPP pesanan yang dibayar pada satu tanggal, tanpa hari yang dibatalkan.</summary>
+public class SalesCostRow
+{
+    public DateTime Date { get; set; }
+    public decimal Cost { get; set; }
+    /// <summary>Porsi yang HPP-nya belum diisi (terhitung nol di Cost).</summary>
+    public int PortionsWithoutCost { get; set; }
+}
+
 /// <summary>Satu refund hari kirim. IsEstimated = nominal tidak tercatat (data lama), dihitung dari subtotal hari.</summary>
 public class SalesRefundRow
 {
@@ -45,6 +54,8 @@ public class SalesMenuRow
     public string CategoryName { get; set; } = string.Empty;
     public int Portions { get; set; }
     public decimal Sales { get; set; }
+    /// <summary>Null = tidak ada porsi, atau ada porsi yang HPP-nya belum diisi.</summary>
+    public decimal? Cost { get; set; }
     public bool IsActive { get; set; }
 }
 
@@ -75,6 +86,8 @@ public interface ISalesReportRepository
     Task<IReadOnlyList<SalesDayRow>> GetDailySalesAsync(SalesReportRange range);
     /// <summary>Porsi per tanggal kirim, tanpa hari yang dibatalkan.</summary>
     Task<IReadOnlyList<SalesPortionRow>> GetDailyPortionsAsync(SalesReportRange range);
+    /// <summary>HPP per tanggal bayar, sejajar dengan GetDailySalesAsync.</summary>
+    Task<IReadOnlyList<SalesCostRow>> GetDailyCostsAsync(SalesReportRange range);
     Task<IReadOnlyList<SalesRefundRow>> GetRefundsAsync(SalesReportRange range);
     /// <summary>Porsi per menu menurut tanggal kirim, ditambah menu aktif yang tidak terjual.</summary>
     Task<IReadOnlyList<SalesMenuRow>> GetMenuSalesAsync(SalesReportRange range);

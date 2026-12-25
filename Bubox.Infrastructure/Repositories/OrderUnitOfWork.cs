@@ -114,13 +114,14 @@ public sealed class OrderUnitOfWork(IDbConnection connection, IDbTransaction tra
 
     public async Task InsertItemsAsync(IEnumerable<OrderItem> items)
     {
+        // unit_cost = HPP menu saat dipesan (NULL bila belum diisi); sengaja tidak lewat entitas agar tidak ikut terkirim ke klien
         const string sql = """
             INSERT INTO order_items (
                 id, order_day_id, menu_id, menu_name, category_id, category_code, category_name,
-                unit_price, qty, line_total, created_at)
+                unit_price, qty, line_total, created_at, unit_cost)
             VALUES (
                 @Id, @OrderDayId, @MenuId, @MenuName, @CategoryId, @CategoryCode, @CategoryName,
-                @UnitPrice, @Qty, @LineTotal, @CreatedAt);
+                @UnitPrice, @Qty, @LineTotal, @CreatedAt, (SELECT cost_price FROM menus WHERE id = @MenuId));
             """;
 
         await connection.ExecuteAsync(sql, items, transaction);

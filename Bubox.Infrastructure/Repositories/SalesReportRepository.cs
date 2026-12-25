@@ -16,10 +16,12 @@ public class SalesReportRepository(IDbConnectionFactory connectionFactory) : ISa
         AND (@FulfillmentType::text IS NULL OR o.fulfillment_type = @FulfillmentType)
         """;
 
-    private const string DeliveredInRange = """
+    private const string DayNotCancelled = "d.status_code NOT IN ('CANCELLED', 'CANCELLED_BY_ADMIN')";
+
+    private const string DeliveredInRange = $"""
         o.paid_at IS NOT NULL
         AND d.delivery_date >= @DateFrom::date AND d.delivery_date <= @DateTo::date
-        AND d.status_code NOT IN ('CANCELLED', 'CANCELLED_BY_ADMIN')
+        AND {DayNotCancelled}
         AND (@FulfillmentType::text IS NULL OR o.fulfillment_type = @FulfillmentType)
         """;
 
@@ -61,6 +63,23 @@ public class SalesReportRepository(IDbConnectionFactory connectionFactory) : ISa
         return (await connection.QueryAsync<SalesPortionRow>(sql, range)).ToList();
     }
 
+    public async Task<IReadOnlyList<SalesCostRow>> GetDailyCostsAsync(SalesReportRange range)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        const string sql = $"""
+            SELECT
+                (o.paid_at AT TIME ZONE @TimeZoneId)::date AS Date,
+                COALESCE(SUM(i.qty * i.unit_cost), 0) AS Cost,
+                COALESCE(SUM(i.qty) FILTER (WHERE i.unit_cost IS NULL), 0)::int AS PortionsWithoutCost
+            FROM orders o
+            JOIN order_days d ON d.order_id = o.id
+            JOIN order_items i ON i.order_day_id = d.id
+            WHERE {PaidInRange} AND {DayNotCancelled}
+            GROUP BY 1;
+            """;
+        return (await connection.QueryAsync<SalesCostRow>(sql, range)).ToList();
+    }
+
     public async Task<IReadOnlyList<SalesRefundRow>> GetRefundsAsync(SalesReportRange range)
     {
         using var connection = connectionFactory.CreateConnection();
@@ -93,7 +112,8 @@ public class SalesReportRepository(IDbConnectionFactory connectionFactory) : ISa
                        MAX(i.menu_name) AS menu_name,
                        MAX(i.category_name) AS category_name,
                        SUM(i.qty)::int AS portions,
-                       SUM(i.line_total) AS sales
+                       SUM(i.line_total) AS sales,
+                       CASE WHEN COUNT(*) = COUNT(i.unit_cost) THEN SUM(i.qty * i.unit_cost) END AS cost
                 FROM orders o
                 JOIN order_days d ON d.order_id = o.id
                 JOIN order_items i ON i.order_day_id = d.id
@@ -106,6 +126,7 @@ public class SalesReportRepository(IDbConnectionFactory connectionFactory) : ISa
                 COALESCE(k.name, s.category_name, '-') AS CategoryName,
                 COALESCE(s.portions, 0) AS Portions,
                 COALESCE(s.sales, 0) AS Sales,
+                s.cost AS Cost,
                 COALESCE(m.is_active AND NOT m.is_deleted, FALSE) AS IsActive
             FROM sold s
             FULL JOIN menus m ON m.id = s.menu_id
