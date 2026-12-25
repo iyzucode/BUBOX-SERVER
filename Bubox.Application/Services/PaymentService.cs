@@ -217,6 +217,12 @@ public class PaymentService(
 
     private static void MarkReview(Payment payment, string note)
     {
+        // Sudah dikembalikan admin: notifikasi Midtrans yang terkirim ulang tidak boleh membukanya lagi
+        if (payment.RefundedAt != null)
+        {
+            return;
+        }
+
         payment.NeedsReview = true;
         payment.ReviewNote = note.Length > 500 ? note[..500] : note;
     }

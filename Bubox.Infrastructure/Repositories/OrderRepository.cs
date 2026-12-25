@@ -212,6 +212,9 @@ public class OrderRepository(IDbConnectionFactory connectionFactory) : IOrderRep
                 a.assignment_source AS AssignmentSource,
                 COALESCE(p.needs_review, FALSE) AS PaymentNeedsReview,
                 p.review_note AS PaymentReviewNote,
+                p.refunded_at AS PaymentRefundedAt,
+                pru.full_name AS PaymentRefundedByName,
+                p.refund_note AS PaymentRefundNote,
                 d.refunded_at AS RefundedAt,
                 ru.full_name AS RefundedByName,
                 d.refund_note AS RefundNote,
@@ -228,12 +231,13 @@ public class OrderRepository(IDbConnectionFactory connectionFactory) : IOrderRep
             LEFT JOIN users du ON du.id = a.driver_user_id
             LEFT JOIN users ru ON ru.id = d.refunded_by
             LEFT JOIN LATERAL (
-                SELECT pay.needs_review, pay.review_note
+                SELECT pay.needs_review, pay.review_note, pay.refunded_at, pay.refunded_by, pay.refund_note
                 FROM payments pay
                 WHERE pay.order_id = o.id
                 ORDER BY pay.created_at DESC
                 LIMIT 1
             ) p ON TRUE
+            LEFT JOIN users pru ON pru.id = p.refunded_by
             WHERE @WholeOrders
                OR ((@DeliveryFrom::date IS NULL OR d.delivery_date >= @DeliveryFrom::date)
                    AND (@DeliveryTo::date IS NULL OR d.delivery_date <= @DeliveryTo::date))

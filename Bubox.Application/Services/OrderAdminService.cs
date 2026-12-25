@@ -224,6 +224,50 @@ public class OrderAdminService(
         }
     }
 
+    public async Task MarkPaymentRefundedAsync(Guid orderId, string? note, OrderActor actor)
+    {
+        var cleanNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (cleanNote?.Length > 300)
+        {
+            throw new InvalidOrderException("Catatan refund maksimal 300 karakter.");
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        await using var uow = await unitOfWorkFactory.BeginAsync();
+        var order = await uow.LockOrderAsync(orderId)
+            ?? throw new OrderNotFoundException();
+        var payment = await uow.GetPaymentAsync(order.Id);
+
+        if (payment is not { NeedsReview: true })
+        {
+            throw new InvalidOrderException(payment?.RefundedAt != null
+                ? "Pembayaran ini sudah ditandai direfund."
+                : "Tidak ada pembayaran yang perlu ditinjau di pesanan ini.");
+        }
+
+        if (OrderStatusCodes.PaidOrLater.Contains(order.StatusCode))
+        {
+            throw new InvalidOrderException(
+                "Pesanan ini masih berjalan. Batalkan pesanannya dulu, lalu tandai refund pembayarannya.");
+        }
+
+        // Nominal tidak cocok: pesanan masih menunggu bayar. Uangnya dikembalikan, jadi pesanannya ikut ditutup.
+        if (order.StatusCode == OrderStatusCodes.AwaitingPayment)
+        {
+            var days = await uow.GetDaysAsync(order.Id);
+            await statusEngine.CloseUnpaidOrderAsync(uow, order, days, OrderStatusCodes.CancelledByAdmin, actor,
+                "Pembayaran tidak sesuai dan sudah dikembalikan.", nowUtc);
+        }
+
+        payment.NeedsReview = false;
+        payment.RefundedAt = nowUtc;
+        payment.RefundedBy = actor.UserId;
+        payment.RefundNote = cleanNote;
+        payment.UpdatedAt = nowUtc;
+        await uow.UpdatePaymentAsync(payment);
+        await uow.CommitAsync();
+    }
+
     private async Task<List<DailyOrderDayDto>> LoadDailyAsync(DateOnly date, IReadOnlySet<string> statuses, string? fulfillmentType)
     {
         var rows = (await orderRepository.GetDaysByDeliveryDateAsync(OrderMapper.ToDbDate(date), statuses.ToList(), fulfillmentType)).ToList();

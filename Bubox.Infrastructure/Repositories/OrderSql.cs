@@ -80,6 +80,9 @@ internal static class OrderSql
         p.paid_at AS PaidAt,
         p.needs_review AS NeedsReview,
         p.review_note AS ReviewNote,
+        p.refunded_at AS RefundedAt,
+        p.refunded_by AS RefundedBy,
+        p.refund_note AS RefundNote,
         p.created_at AS CreatedAt,
         p.updated_at AS UpdatedAt
         """;

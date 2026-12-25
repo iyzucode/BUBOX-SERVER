@@ -110,6 +110,10 @@ public class AdminDayRow
     public string? AssignmentSource { get; set; }
     public bool PaymentNeedsReview { get; set; }
     public string? PaymentReviewNote { get; set; }
+    // Refund pembayaran yang tadinya perlu ditinjau (satu per pesanan, bukan per hari)
+    public DateTime? PaymentRefundedAt { get; set; }
+    public string? PaymentRefundedByName { get; set; }
+    public string? PaymentRefundNote { get; set; }
     // Refund manual yang sudah dilakukan
     public DateTime? RefundedAt { get; set; }
     public string? RefundedByName { get; set; }

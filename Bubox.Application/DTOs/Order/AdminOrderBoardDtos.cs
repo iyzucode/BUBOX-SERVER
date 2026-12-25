@@ -107,6 +107,8 @@ public record AdminDayRowDto(
     bool RefundPending,
     decimal DaySubtotal,
     DateTime? RefundedAt,
+    /// <summary>Pembayaran yang tadinya perlu ditinjau sudah dikembalikan (satu per pesanan).</summary>
+    DateTime? PaymentRefundedAt,
     bool NeedsDriver,
     bool NeedsAttention
 );
@@ -138,6 +140,8 @@ public record AdminOrderRowDto(
     int RefundPendingDays,
     decimal RefundPendingAmount,
     int RefundedDays,
+    /// <summary>Pembayaran yang tadinya perlu ditinjau sudah dikembalikan.</summary>
+    DateTime? PaymentRefundedAt,
     int NeedsDriverDays,
     bool NeedsAttention
 );
@@ -191,6 +195,9 @@ public record AdminOrderDetailDto(
     string? CustomerPhone,
     bool PaymentNeedsReview,
     string? PaymentReviewNote,
+    DateTime? PaymentRefundedAt,
+    string? PaymentRefundedByName,
+    string? PaymentRefundNote,
     IReadOnlyList<AdminDayAssignmentDto> Assignments
 );
 
@@ -203,6 +210,8 @@ public record BulkDayStatusRequest(List<Guid> OrderDayIds, string StatusCode);
 public record BulkCancelDaysRequest(List<Guid> OrderDayIds, string Reason);
 
 public record MarkDaysRefundedRequest(List<Guid> OrderDayIds, string? Note);
+
+public record MarkPaymentRefundedRequest(Guid OrderId, string? Note);
 
 public record BulkActionFailureDto(Guid OrderDayId, string? OrderNumber, string Message);
 

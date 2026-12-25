@@ -208,6 +208,9 @@ public sealed class OrderUnitOfWork(IDbConnection connection, IDbTransaction tra
                 paid_at = @PaidAt,
                 needs_review = @NeedsReview,
                 review_note = @ReviewNote,
+                refunded_at = @RefundedAt,
+                refunded_by = @RefundedBy,
+                refund_note = @RefundNote,
                 updated_at = @UpdatedAt
             WHERE id = @Id;
             """;

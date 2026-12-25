@@ -133,7 +133,8 @@ public class AdminOrderBoardService(
             Total: attentionDays.Count,
             NeedsDriver: attentionDays.Count(r => r.NeedsDriver),
             RefundPending: attentionDays.Count(r => r.RefundPending),
-            PaymentReview: attentionDays.Count(r => r.Row.PaymentNeedsReview),
+            // Pembayaran satu per pesanan, bukan per hari kirim
+            PaymentReview: attentionDays.Where(r => r.Row.PaymentNeedsReview).Select(r => r.Row.OrderId).Distinct().Count(),
             Rows: attentionDays.OrderBy(r => r.Row.DeliveryDate).ThenBy(r => r.Row.OrderNumber).Take(MaxBulkItems).Select(ToDayDto).ToList());
 
         var page = listed.Skip((filter.Page - 1) * filter.PageSize).Take(filter.PageSize).Select(ToDayDto).ToList();
@@ -190,6 +191,9 @@ public class AdminOrderBoardService(
             CustomerPhone: first?.CustomerPhone,
             PaymentNeedsReview: first?.PaymentNeedsReview ?? false,
             PaymentReviewNote: first?.PaymentReviewNote,
+            PaymentRefundedAt: first?.PaymentRefundedAt,
+            PaymentRefundedByName: first?.PaymentRefundedByName,
+            PaymentRefundNote: first?.PaymentRefundNote,
             Assignments: rows.Select(r => new AdminDayAssignmentDto(
                 r.OrderDayId, r.ZoneName, r.DriverUserId, r.DriverName, r.AssignmentSource,
                 r.RefundedAt, r.RefundedByName, r.RefundNote)).ToList());
@@ -372,7 +376,8 @@ public class AdminOrderBoardService(
             new("Status bayar", Width: 16),
             new("Dibayar pada", XlsxType.DateTime, 17),
             new("Refund tertunda (Rp)", XlsxType.Number, 16, Sum: true),
-            new("Hari direfund", XlsxType.Number, 10)
+            new("Hari direfund", XlsxType.Number, 10),
+            new("Pembayaran direfund pada", XlsxType.DateTime, 17)
         ]);
 
         foreach (var o in list.Listed)
@@ -402,7 +407,8 @@ public class AdminOrderBoardService(
                 PaymentLabel(dto.PaymentStatus),
                 dto.PaidAt == null ? null : ToLocal(dto.PaidAt.Value, tz),
                 dto.RefundPendingAmount,
-                dto.RefundedDays);
+                dto.RefundedDays,
+                dto.PaymentRefundedAt == null ? null : ToLocal(dto.PaymentRefundedAt.Value, tz));
         }
 
         return new AdminExportFile(XlsxWriter.Build(sheet), FileName("transaksi", list.Filter));
@@ -590,7 +596,9 @@ public class AdminOrderBoardService(
         public bool RefundPending => Row.RequiresManualRefund && Row.RefundedAt == null;
 
         public string? RefundStatus =>
-            !Row.RequiresManualRefund ? null : RefundPending ? AdminRefundStatuses.Pending : AdminRefundStatuses.Done;
+            RefundPending ? AdminRefundStatuses.Pending
+            : Row.RequiresManualRefund || Row.PaymentRefundedAt != null ? AdminRefundStatuses.Done
+            : null;
 
         public bool NeedsDriver =>
             Row.FulfillmentType == FulfillmentTypes.Delivery && NeedsDriverDayStatuses.Contains(Row.DayStatus) && Row.DriverUserId == null;
@@ -905,6 +913,7 @@ public class AdminOrderBoardService(
             RefundPending: r.RefundPending,
             DaySubtotal: row.DaySubtotal,
             RefundedAt: row.RefundedAt,
+            PaymentRefundedAt: row.PaymentRefundedAt,
             NeedsDriver: r.NeedsDriver,
             NeedsAttention: r.NeedsAttention);
     }
@@ -944,6 +953,7 @@ public class AdminOrderBoardService(
             RefundPendingDays: refundPending.Count,
             RefundPendingAmount: refundPending.Sum(d => d.Row.DaySubtotal),
             RefundedDays: refundedDays,
+            PaymentRefundedAt: first.PaymentRefundedAt,
             NeedsDriverDays: needsDriverDays,
             NeedsAttention: needsAttention);
 
@@ -952,7 +962,7 @@ public class AdminOrderBoardService(
             .ToDictionary(g => g.Key, g => g.First().Value, StringComparer.OrdinalIgnoreCase);
 
         var refundStatus = refundPending.Count > 0 ? AdminRefundStatuses.Pending
-            : refundedDays > 0 ? AdminRefundStatuses.Done
+            : refundedDays > 0 || first.PaymentRefundedAt != null ? AdminRefundStatuses.Done
             : null;
 
         return new OrderAggregate(
@@ -986,9 +996,12 @@ public class AdminOrderBoardService(
         AdminPaymentStatuses.Options.FirstOrDefault(o => o.Code == code).Label ?? code;
 
     private static string? RefundLabel(AdminDayRow row, TimeZoneInfo tz) =>
-        !row.RequiresManualRefund ? null
-        : row.RefundedAt == null ? "Tertunda"
-        : $"Sudah {ToLocal(row.RefundedAt.Value, tz):dd/MM/yyyy}" + (row.RefundNote == null ? string.Empty : $" · {row.RefundNote}");
+        row.RequiresManualRefund ? (row.RefundedAt == null ? "Tertunda" : RefundedText(row.RefundedAt.Value, row.RefundNote, tz))
+        : row.PaymentRefundedAt == null ? null
+        : RefundedText(row.PaymentRefundedAt.Value, row.PaymentRefundNote, tz);
+
+    private static string RefundedText(DateTime refundedAt, string? note, TimeZoneInfo tz) =>
+        $"Sudah {ToLocal(refundedAt, tz):dd/MM/yyyy}" + (note == null ? string.Empty : $" · {note}");
 
     private static string DayStatusLabel(AdminDayRow row) =>
         row.OrderStatus == OrderStatusCodes.AwaitingPayment && row.DayStatus == OrderDayStatusCodes.Scheduled

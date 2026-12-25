@@ -25,6 +25,8 @@ public interface IOrderAdminService
     Task MarkDayReadyAsync(Guid orderDayId, OrderActor actor);
     Task CancelDayByAdminAsync(Guid orderDayId, string reason, OrderActor actor);
     Task CancelOrderByAdminAsync(Guid orderId, string reason, OrderActor actor);
+    /// <summary>Tutup pembayaran yang "perlu ditinjau": uangnya sudah dikembalikan admin di luar sistem.</summary>
+    Task MarkPaymentRefundedAsync(Guid orderId, string? note, OrderActor actor);
 }
 
 /// <summary>Layar admin Pesanan: daftar per hari kirim / per pesanan dengan filter, tab, ringkasan, & detail.</summary>

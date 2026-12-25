@@ -17,6 +17,10 @@ public class Payment
     public DateTime? PaidAt { get; set; }
     public bool NeedsReview { get; set; }
     public string? ReviewNote { get; set; }
+    /// <summary>Uang yang perlu ditinjau sudah dikembalikan admin di luar sistem.</summary>
+    public DateTime? RefundedAt { get; set; }
+    public Guid? RefundedBy { get; set; }
+    public string? RefundNote { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }

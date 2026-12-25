@@ -83,6 +83,15 @@ public class OrderAdminController(IOrderAdminService orderAdminService, IAdminOr
     public async Task<IActionResult> MarkDaysRefunded([FromBody] MarkDaysRefundedRequest request) =>
         Ok(await boardService.MarkDaysRefundedAsync(request, User.GetUserId()));
 
+    /// <summary>Tandai pembayaran yang "perlu ditinjau" sudah dikembalikan ke pelanggan (di luar sistem).</summary>
+    [Authorize(Roles = Managers)]
+    [HttpPut("MarkPaymentRefunded")]
+    public async Task<IActionResult> MarkPaymentRefunded([FromBody] MarkPaymentRefundedRequest request)
+    {
+        await orderAdminService.MarkPaymentRefundedAsync(request.OrderId, request.Note, User.ToOrderActor());
+        return Ok(new { message = "Refund pembayaran ditandai." });
+    }
+
     [Authorize(Roles = Viewers)]
     [HttpGet("GetOrders")]
     public async Task<IActionResult> GetOrders([FromQuery] OrderSearchRequest request)
