@@ -19,7 +19,8 @@ public interface IOrderAdminService
 {
     Task<PagedResult<OrderSummaryDto>> SearchOrdersAsync(OrderSearchRequest request);
     Task<DailyProductionDto> GetDailyProductionAsync(DateOnly date);
-    Task<DailyDeliveriesDto> GetDailyDeliveriesAsync(DateOnly date);
+    /// <summary>Kiriman satu tanggal. Driver hanya mendapat kiriman yang ditugaskan kepadanya.</summary>
+    Task<DailyDeliveriesDto> GetDailyDeliveriesAsync(DateOnly date, OrderActor actor);
     Task UpdateDayStatusAsync(Guid orderDayId, string statusCode, OrderActor actor);
     /// <summary>Dapur: hari kirim langsung jadi READY (CONFIRMED → PREPARING → READY). Yang sudah READY+ dilewati.</summary>
     Task MarkDayReadyAsync(Guid orderDayId, OrderActor actor);
@@ -32,7 +33,8 @@ public interface IOrderAdminService
 /// <summary>Layar admin Pesanan: daftar per hari kirim / per pesanan dengan filter, tab, ringkasan, & detail.</summary>
 public interface IAdminOrderBoardService
 {
-    Task<AdminBoardResult<AdminDayRowDto>> SearchDaysAsync(AdminOrderBoardRequest request);
+    /// <summary>Driver hanya mendapat hari kirim yang ditugaskan kepadanya.</summary>
+    Task<AdminBoardResult<AdminDayRowDto>> SearchDaysAsync(AdminOrderBoardRequest request, OrderActor actor);
     Task<AdminBoardResult<AdminOrderRowDto>> SearchOrdersAsync(AdminOrderBoardRequest request);
     Task<AdminOrderDetailDto> GetOrderDetailAsync(Guid orderId, OrderActor actor);
 
@@ -44,7 +46,7 @@ public interface IAdminOrderBoardService
     // Ekspor Excel & lembar dapur (mengikuti filter, tab, dan urutan yang sama dengan daftar)
     Task<AdminExportFile> ExportDaysAsync(AdminOrderBoardRequest request);
     Task<AdminExportFile> ExportOrdersAsync(AdminOrderBoardRequest request);
-    Task<KitchenSheetDto> GetKitchenSheetAsync(AdminOrderBoardRequest request);
+    Task<KitchenSheetDto> GetKitchenSheetAsync(AdminOrderBoardRequest request, OrderActor actor);
 
     /// <summary>Jumlah pesanan baru & baru dibayar sejak waktu tertentu (indikator pesanan baru).</summary>
     Task<BoardActivityDto> GetActivityAsync(DateTime sinceUtc);

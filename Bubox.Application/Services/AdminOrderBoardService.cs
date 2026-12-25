@@ -106,9 +106,9 @@ public class AdminOrderBoardService(
     // Per hari kirim
     // ==========================================
 
-    public async Task<AdminBoardResult<AdminDayRowDto>> SearchDaysAsync(AdminOrderBoardRequest request)
+    public async Task<AdminBoardResult<AdminDayRowDto>> SearchDaysAsync(AdminOrderBoardRequest request, OrderActor actor)
     {
-        var list = await BuildDayListAsync(request);
+        var list = await BuildDayListAsync(request, OwnDeliveriesOf(actor));
         var (filter, listed) = (list.Filter, list.Listed);
 
         // Ringkasan dari seluruh hasil periode + filter + pencarian (tidak ikut tab aktif) agar angkanya stabil;
@@ -418,9 +418,9 @@ public class AdminOrderBoardService(
     // Lembar dapur
     // ==========================================
 
-    public async Task<KitchenSheetDto> GetKitchenSheetAsync(AdminOrderBoardRequest request)
+    public async Task<KitchenSheetDto> GetKitchenSheetAsync(AdminOrderBoardRequest request, OrderActor actor)
     {
-        var list = await BuildDayListAsync(request);
+        var list = await BuildDayListAsync(request, OwnDeliveriesOf(actor));
         // Hanya yang benar-benar dimasak: sudah dibayar & tidak batal (mengikuti filter dan tab aktif)
         var days = list.Listed
             .Where(r => OrderDayStatusCodes.Production.Contains(r.Row.DayStatus))
@@ -490,10 +490,18 @@ public class AdminOrderBoardService(
     private sealed record OrderList(
         BoardFilter Filter, AdminFacetsDto Facets, List<OrderAggregate> Filtered, Dictionary<string, int> TabCounts, List<OrderAggregate> Listed);
 
-    private async Task<DayList> BuildDayListAsync(AdminOrderBoardRequest request)
+    /// <summary>Driver dibatasi ke kirimannya sendiri; peran lain melihat semua (null).</summary>
+    private static Guid? OwnDeliveriesOf(OrderActor actor) => actor.IsDriverOnly ? actor.UserId : null;
+
+    private async Task<DayList> BuildDayListAsync(AdminOrderBoardRequest request, Guid? onlyDriverId = null)
     {
         var filter = await ParseAsync(request, AdminBoardTabs.DayTabs);
         var rows = await LoadAsync(filter, wholeOrders: filter.ByCreatedDate);
+        if (onlyDriverId != null)
+        {
+            // Disaring sebelum menghitung tab, filter & ringkasan agar angkanya juga hanya miliknya
+            rows = rows.Where(r => r.Row.DriverUserId == onlyDriverId).ToList();
+        }
 
         var facets = BuildFacets(rows.Select(r => new FacetSource(
             r.Row.FulfillmentType, ZoneKey(r.Row), r.Row.ZoneName, DriverKey(r.Row), r.Row.DriverName,

@@ -23,6 +23,10 @@ public sealed record OrderActor(Guid? UserId, IReadOnlySet<string> RoleCodes)
     public bool IsStaff => HasAnyRole(
         RoleConstants.Codes.Admin, RoleConstants.Codes.SuperAdmin, RoleConstants.Codes.Owner,
         RoleConstants.Codes.Kitchen, RoleConstants.Codes.Driver);
+
+    /// <summary>Hanya ber-peran Driver: cukup melihat kiriman yang ditugaskan kepadanya, bukan semua pesanan.</summary>
+    public bool IsDriverOnly => HasAnyRole(RoleConstants.Codes.Driver) && !HasAnyRole(
+        RoleConstants.Codes.Admin, RoleConstants.Codes.SuperAdmin, RoleConstants.Codes.Owner, RoleConstants.Codes.Kitchen);
 }
 
 /// <summary>

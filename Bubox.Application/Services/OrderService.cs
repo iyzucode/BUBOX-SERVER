@@ -379,7 +379,7 @@ public class OrderService(
             ?? throw new OrderNotFoundException();
 
         // Sama seperti detail: pesanan orang lain dianggap tidak ada.
-        if (status.UserId != actor.UserId && !actor.IsStaff)
+        if (status.UserId != actor.UserId && (!actor.IsStaff || actor.IsDriverOnly))
         {
             throw new OrderNotFoundException();
         }
@@ -403,6 +403,15 @@ public class OrderService(
         }
 
         var days = (await orderRepository.GetDaysByOrderIdAsync(order.Id)).ToList();
+
+        // Driver hanya boleh membuka pesanan yang salah satu kirimannya ditugaskan kepadanya
+        if (order.UserId != actor.UserId && actor.IsDriverOnly
+            && !(await deliveryRepository.GetDayAssignmentsAsync(days.Select(d => d.Id).ToList()))
+                .Any(a => a.DriverUserId == actor.UserId))
+        {
+            throw new OrderNotFoundException();
+        }
+
         var items = (await orderRepository.GetItemsByDayIdsAsync(days.Select(d => d.Id).ToList()))
             .GroupBy(i => i.OrderDayId)
             .ToDictionary(g => g.Key, g => g.Select(OrderMapper.ToDto).ToList());

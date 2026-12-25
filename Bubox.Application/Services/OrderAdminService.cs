@@ -11,8 +11,11 @@ public class OrderAdminService(
     IOrderUnitOfWorkFactory unitOfWorkFactory,
     ISettingsService settingsService,
     IPaymentGateway paymentGateway,
+    IDeliveryRepository deliveryRepository,
     OrderStatusEngine statusEngine) : IOrderAdminService
 {
+    private const string NotOwnDelivery = "Kiriman ini bukan tugas Anda. Hubungi admin bila drivernya perlu diganti.";
+
     public async Task<PagedResult<OrderSummaryDto>> SearchOrdersAsync(OrderSearchRequest request)
     {
         var page = Math.Max(1, request.Page);
@@ -72,9 +75,14 @@ public class OrderAdminService(
             Orders: orders);
     }
 
-    public async Task<DailyDeliveriesDto> GetDailyDeliveriesAsync(DateOnly date)
+    public async Task<DailyDeliveriesDto> GetDailyDeliveriesAsync(DateOnly date, OrderActor actor)
     {
         var deliveries = await LoadDailyAsync(date, OrderDayStatusCodes.Production, FulfillmentTypes.Delivery);
+        if (actor.IsDriverOnly)
+        {
+            deliveries = deliveries.Where(d => d.DriverUserId == actor.UserId).ToList();
+        }
+
         return new DailyDeliveriesDto(date, deliveries);
     }
 
@@ -110,11 +118,28 @@ public class OrderAdminService(
 
         await statusEngine.ChangeDayStatusAsync(uow, day, target, actor, null, nowUtc);
 
-        // Berangkat: bekukan zona & driver saat ini supaya riwayat tidak ikut berubah bila pemetaan diganti
-        if (target == OrderDayStatusCodes.OutForDelivery && await uow.DispatchDayAsync(day.Id, nowUtc) == null)
+        // Driver hanya boleh memberangkatkan & menyelesaikan kiriman yang ditugaskan kepadanya; admin boleh semua
+        var ownDeliveryOnly = !actor.HasAnyRole(RoleConstants.Codes.Admin, RoleConstants.Codes.SuperAdmin);
+        if (target == OrderDayStatusCodes.OutForDelivery)
         {
-            throw new DriverNotAssignedException();
+            // Berangkat: bekukan zona & driver saat ini supaya riwayat tidak ikut berubah bila pemetaan diganti
+            var driverId = await uow.DispatchDayAsync(day.Id, nowUtc)
+                ?? throw new DriverNotAssignedException();
+            if (ownDeliveryOnly && driverId != actor.UserId)
+            {
+                throw new ForbiddenStatusTransitionException(NotOwnDelivery);
+            }
         }
+        else if (target == OrderDayStatusCodes.Delivered && ownDeliveryOnly)
+        {
+            // Drivernya sudah dibekukan saat berangkat
+            var assignment = (await deliveryRepository.GetDayAssignmentsAsync([day.Id])).FirstOrDefault();
+            if (assignment?.DriverUserId != actor.UserId)
+            {
+                throw new ForbiddenStatusTransitionException(NotOwnDelivery);
+            }
+        }
+
         await statusEngine.SyncOrderWithDaysAsync(uow, order, days, actor.UserId, nowUtc);
         await uow.CommitAsync();
     }

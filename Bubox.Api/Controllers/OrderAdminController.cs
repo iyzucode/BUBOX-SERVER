@@ -21,7 +21,7 @@ public class OrderAdminController(IOrderAdminService orderAdminService, IAdminOr
     [Authorize(Roles = $"{Viewers},{RoleConstants.Kitchen},{RoleConstants.Driver}")]
     [HttpGet("SearchDays")]
     public async Task<IActionResult> SearchDays([FromQuery] AdminOrderBoardRequest request) =>
-        Ok(await boardService.SearchDaysAsync(request));
+        Ok(await boardService.SearchDaysAsync(request, User.ToOrderActor()));
 
     /// <summary>Layar Pesanan, tampilan per pesanan.</summary>
     [Authorize(Roles = Viewers)]
@@ -57,7 +57,7 @@ public class OrderAdminController(IOrderAdminService orderAdminService, IAdminOr
     [Authorize(Roles = $"{Viewers},{RoleConstants.Kitchen},{RoleConstants.Driver}")]
     [HttpGet("GetKitchenSheet")]
     public async Task<IActionResult> GetKitchenSheet([FromQuery] AdminOrderBoardRequest request) =>
-        Ok(await boardService.GetKitchenSheetAsync(request));
+        Ok(await boardService.GetKitchenSheetAsync(request, User.ToOrderActor()));
 
     /// <summary>Indikator pesanan baru: jumlah pesanan dibuat & dibayar sejak <paramref name="since"/> (UTC).</summary>
     [Authorize(Roles = $"{Viewers},{RoleConstants.Kitchen},{RoleConstants.Driver}")]
@@ -112,7 +112,7 @@ public class OrderAdminController(IOrderAdminService orderAdminService, IAdminOr
     [HttpGet("GetDailyDeliveries")]
     public async Task<IActionResult> GetDailyDeliveries([FromQuery] DateOnly date)
     {
-        var result = await orderAdminService.GetDailyDeliveriesAsync(date);
+        var result = await orderAdminService.GetDailyDeliveriesAsync(date, User.ToOrderActor());
         return Ok(result);
     }
 
