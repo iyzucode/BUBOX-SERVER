@@ -116,6 +116,8 @@ public class AdminDayRow
     public string? PaymentRefundNote { get; set; }
     // Refund manual yang sudah dilakukan
     public DateTime? RefundedAt { get; set; }
+    /// <summary>Null = belum direfund, atau data lama yang nominalnya tidak tercatat.</summary>
+    public decimal? RefundAmount { get; set; }
     public string? RefundedByName { get; set; }
     public string? RefundNote { get; set; }
     // Rincian nilai pesanan (ekspor transaksi)
@@ -164,9 +166,9 @@ public interface IOrderRepository
     Task<OrderActivity> GetActivitySinceAsync(DateTime sinceUtc);
     /// <summary>
     /// Tandai refund manual sudah dilakukan untuk hari yang masih tertunda (requires_manual_refund dan belum direfund).
-    /// Mengembalikan id hari yang benar-benar diperbarui.
+    /// Mengembalikan id hari yang benar-benar diperbarui. <paramref name="amounts"/>: nominal refund per id hari.
     /// </summary>
-    Task<IReadOnlyList<Guid>> MarkDaysRefundedAsync(IReadOnlyCollection<Guid> dayIds, string? note, Guid adminId, DateTime nowUtc);
+    Task<IReadOnlyList<Guid>> MarkDaysRefundedAsync(IReadOnlyDictionary<Guid, decimal> amounts, string? note, Guid adminId, DateTime nowUtc);
 }
 
 public interface IPaymentRepository

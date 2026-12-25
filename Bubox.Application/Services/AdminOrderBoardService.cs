@@ -196,7 +196,7 @@ public class AdminOrderBoardService(
             PaymentRefundNote: first?.PaymentRefundNote,
             Assignments: rows.Select(r => new AdminDayAssignmentDto(
                 r.OrderDayId, r.ZoneName, r.DriverUserId, r.DriverName, r.AssignmentSource,
-                r.RefundedAt, r.RefundedByName, r.RefundNote)).ToList());
+                r.RefundedAt, r.RefundedByName, r.RefundNote, RefundAmountOf(r))).ToList());
     }
 
     // ==========================================
@@ -235,7 +235,8 @@ public class AdminOrderBoardService(
             throw new InvalidOrderException("Catatan refund maksimal 300 karakter.");
         }
 
-        var updated = (await orderRepository.MarkDaysRefundedAsync(ids, note, adminId, DateTime.UtcNow)).ToHashSet();
+        var amounts = await RefundAmountsAsync(ids, request.Amount);
+        var updated = (await orderRepository.MarkDaysRefundedAsync(amounts, note, adminId, DateTime.UtcNow)).ToHashSet();
         var failed = new List<BulkActionFailureDto>();
         foreach (var id in ids.Where(id => !updated.Contains(id)))
         {
@@ -413,6 +414,42 @@ public class AdminOrderBoardService(
 
         return new AdminExportFile(XlsxWriter.Build(sheet), FileName("transaksi", list.Filter));
     }
+
+    /// <summary>Nominal refund per hari: isian admin (satu hari saja) atau saran dari harga menu setelah voucher.</summary>
+    private async Task<Dictionary<Guid, decimal>> RefundAmountsAsync(List<Guid> dayIds, decimal? amount)
+    {
+        if (amount != null && dayIds.Count != 1)
+        {
+            throw new InvalidOrderException("Nominal refund hanya bisa diisi untuk satu hari kirim.");
+        }
+
+        var amounts = new Dictionary<Guid, decimal>();
+        foreach (var dayId in dayIds.Where(id => !amounts.ContainsKey(id)))
+        {
+            var day = await orderRepository.GetDayByIdAsync(dayId);
+            if (day == null) continue;
+
+            var rows = (await orderRepository.GetAdminDayRowsAsync(new AdminDayRowQuery { OrderId = day.OrderId, WholeOrders = true })).ToList();
+            foreach (var row in rows.Where(r => dayIds.Contains(r.OrderDayId)))
+            {
+                amounts[row.OrderDayId] = RefundAmountOf(row);
+            }
+
+            if (amount == null) continue;
+
+            var refunded = rows.Where(r => r.OrderDayId != dayId && r.RefundedAt != null).Sum(RefundAmountOf);
+            var max = rows[0].GrandTotal - refunded;
+            var rounded = Math.Round(amount.Value, 0, MidpointRounding.AwayFromZero);
+            if (rounded <= 0 || rounded > max)
+            {
+                throw new InvalidOrderException($"Nominal refund harus antara Rp 1 dan Rp {max.ToString("N0", IdCulture)} (sisa yang dibayar pelanggan).");
+            }
+            amounts[dayId] = rounded;
+        }
+        return amounts;
+    }
+
+    private static readonly System.Globalization.CultureInfo IdCulture = System.Globalization.CultureInfo.GetCultureInfo("id-ID");
 
     // ==========================================
     // Lembar dapur
@@ -879,6 +916,9 @@ public class AdminOrderBoardService(
             Refunds: Fixed(sources.Select(s => s.RefundStatus), AdminRefundStatuses.Options));
     }
 
+    private static decimal RefundAmountOf(AdminDayRow row) =>
+        row.RefundAmount ?? DayRefund.Suggest(row.DaySubtotal, row.Subtotal, row.DiscountAmount);
+
     private static AdminDayRowDto ToDayDto(DayContext r)
     {
         var row = r.Row;
@@ -921,6 +961,7 @@ public class AdminOrderBoardService(
             RefundPending: r.RefundPending,
             DaySubtotal: row.DaySubtotal,
             RefundedAt: row.RefundedAt,
+            RefundAmount: RefundAmountOf(row),
             PaymentRefundedAt: row.PaymentRefundedAt,
             NeedsDriver: r.NeedsDriver,
             NeedsAttention: r.NeedsAttention);
@@ -959,7 +1000,7 @@ public class AdminOrderBoardService(
             PaymentStatus: days[0].PaymentStatus,
             VoucherCode: first.VoucherCode,
             RefundPendingDays: refundPending.Count,
-            RefundPendingAmount: refundPending.Sum(d => d.Row.DaySubtotal),
+            RefundPendingAmount: refundPending.Sum(d => RefundAmountOf(d.Row)),
             RefundedDays: refundedDays,
             PaymentRefundedAt: first.PaymentRefundedAt,
             NeedsDriverDays: needsDriverDays,

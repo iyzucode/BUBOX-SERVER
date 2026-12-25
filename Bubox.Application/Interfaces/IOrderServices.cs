@@ -31,6 +31,12 @@ public interface IOrderAdminService
 }
 
 /// <summary>Layar admin Pesanan: daftar per hari kirim / per pesanan dengan filter, tab, ringkasan, & detail.</summary>
+public interface ISalesReportService
+{
+    Task<SalesReportDto> GetReportAsync(SalesReportRequest request);
+    Task<AdminExportFile> ExportAsync(SalesReportRequest request);
+}
+
 public interface IAdminOrderBoardService
 {
     /// <summary>Driver hanya mendapat hari kirim yang ditugaskan kepadanya.</summary>

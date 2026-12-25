@@ -107,6 +107,8 @@ public record AdminDayRowDto(
     bool RefundPending,
     decimal DaySubtotal,
     DateTime? RefundedAt,
+    /// <summary>Nominal refund yang tercatat, atau saran nominal bila belum tercatat.</summary>
+    decimal RefundAmount,
     /// <summary>Pembayaran yang tadinya perlu ditinjau sudah dikembalikan (satu per pesanan).</summary>
     DateTime? PaymentRefundedAt,
     bool NeedsDriver,
@@ -184,7 +186,9 @@ public record AdminDayAssignmentDto(
     string? AssignmentSource,
     DateTime? RefundedAt,
     string? RefundedByName,
-    string? RefundNote
+    string? RefundNote,
+    /// <summary>Nominal refund yang tercatat, atau saran nominal bila belum tercatat.</summary>
+    decimal RefundAmount
 );
 
 /// <summary>Detail pesanan untuk panel samping admin: detail biasa + data pelanggan & penugasan per hari.</summary>
@@ -209,7 +213,8 @@ public record BulkDayStatusRequest(List<Guid> OrderDayIds, string StatusCode);
 
 public record BulkCancelDaysRequest(List<Guid> OrderDayIds, string Reason);
 
-public record MarkDaysRefundedRequest(List<Guid> OrderDayIds, string? Note);
+/// <summary>Amount hanya untuk satu hari kirim; kosong = memakai saran nominal per hari.</summary>
+public record MarkDaysRefundedRequest(List<Guid> OrderDayIds, string? Note, decimal? Amount = null);
 
 public record MarkPaymentRefundedRequest(Guid OrderId, string? Note);
 

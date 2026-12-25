@@ -1,0 +1,70 @@
+namespace Bubox.Application.DTOs.Order;
+
+/// <summary>Kriteria Laporan Penjualan. Periode berlaku untuk tanggal bayar, tanggal refund, dan (porsi) tanggal kirim.</summary>
+public record SalesReportRequest(
+    DateOnly? DateFrom = null,
+    DateOnly? DateTo = null,
+    /// <summary>DELIVERY, PICKUP, atau kosong (semua).</summary>
+    string? Fulfillment = null
+);
+
+/// <summary>
+/// Angka utama satu periode. NetSales = MenuSales − Discount − Refund;
+/// TotalReceived = NetSales + DeliveryFee + ServiceFee + Tax.
+/// </summary>
+public record SalesTotalsDto(
+    int Orders,
+    /// <summary>Porsi pesanan lunas menurut tanggal kirim, tanpa hari yang dibatalkan.</summary>
+    int Portions,
+    decimal MenuSales,
+    decimal Discount,
+    /// <summary>Refund yang dilakukan di periode ini (menurut tanggal refund).</summary>
+    decimal Refund,
+    decimal NetSales,
+    /// <summary>(MenuSales − Discount) / Orders: refund tidak ikut karena bisa berasal dari pesanan periode lain.</summary>
+    decimal AverageOrder,
+    decimal DeliveryFee,
+    decimal ServiceFee,
+    decimal Tax,
+    decimal TotalReceived
+);
+
+/// <summary>Semua angka menurut tanggal bayar / refund, kecuali Portions menurut tanggal kirim.</summary>
+public record SalesDailyDto(
+    DateOnly Date,
+    int Orders,
+    int Portions,
+    decimal MenuSales,
+    decimal Discount,
+    decimal Refund,
+    decimal NetSales
+);
+
+public record SalesMenuDto(
+    Guid MenuId,
+    string MenuName,
+    string CategoryName,
+    int Portions,
+    /// <summary>Harga menu × porsi, sebelum voucher.</summary>
+    decimal Sales,
+    bool IsActive
+);
+
+public record SalesReportDto(
+    DateOnly DateFrom,
+    DateOnly DateTo,
+    /// <summary>Periode pembanding: sepanjang periode ini, tepat sebelumnya.</summary>
+    DateOnly PreviousFrom,
+    DateOnly PreviousTo,
+    SalesTotalsDto Current,
+    SalesTotalsDto Previous,
+    /// <summary>Satu baris per tanggal, termasuk tanggal tanpa penjualan.</summary>
+    IReadOnlyList<SalesDailyDto> Daily,
+    /// <summary>Menu terjual + menu aktif yang belum terjual (0 porsi), terbanyak dulu.</summary>
+    IReadOnlyList<SalesMenuDto> Menus,
+    /// <summary>Refund yang belum dilakukan (semua periode); belum mengurangi penjualan.</summary>
+    int PendingRefundDays,
+    decimal PendingRefundAmount,
+    /// <summary>Refund di periode ini yang nominalnya perkiraan (data lama tanpa nominal).</summary>
+    int EstimatedRefunds
+);

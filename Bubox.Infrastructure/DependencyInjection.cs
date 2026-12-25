@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<IOutletRepository, OutletRepository>();
         services.AddScoped<IHomeContentRepository, HomeContentRepository>();
         services.AddScoped<IKitchenRepository, KitchenRepository>();
+        services.AddScoped<ISalesReportRepository, SalesReportRepository>();
 
         // HttpClient tunggal yang berumur panjang; koneksi di-refresh berkala agar perubahan DNS terbaca
         services.AddSingleton<IPaymentGateway>(sp => new MidtransPaymentGateway(

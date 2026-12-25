@@ -216,6 +216,7 @@ public class OrderRepository(IDbConnectionFactory connectionFactory) : IOrderRep
                 pru.full_name AS PaymentRefundedByName,
                 p.refund_note AS PaymentRefundNote,
                 d.refunded_at AS RefundedAt,
+                d.refund_amount AS RefundAmount,
                 ru.full_name AS RefundedByName,
                 d.refund_note AS RefundNote,
                 o.subtotal AS Subtotal,
@@ -270,16 +271,20 @@ public class OrderRepository(IDbConnectionFactory connectionFactory) : IOrderRep
         return await connection.QuerySingleAsync<OrderActivity>(sql, new { Since = sinceUtc });
     }
 
-    public async Task<IReadOnlyList<Guid>> MarkDaysRefundedAsync(IReadOnlyCollection<Guid> dayIds, string? note, Guid adminId, DateTime nowUtc)
+    public async Task<IReadOnlyList<Guid>> MarkDaysRefundedAsync(IReadOnlyDictionary<Guid, decimal> amounts, string? note, Guid adminId, DateTime nowUtc)
     {
         using var connection = connectionFactory.CreateConnection();
         const string sql = """
-            UPDATE order_days
-            SET refunded_at = @Now, refunded_by = @AdminId, refund_note = @Note
-            WHERE id = ANY(@Ids) AND requires_manual_refund AND refunded_at IS NULL
-            RETURNING id;
+            UPDATE order_days d
+            SET refunded_at = @Now, refunded_by = @AdminId, refund_note = @Note, refund_amount = v.amount
+            FROM unnest(@Ids, @Amounts) AS v(id, amount)
+            WHERE d.id = v.id AND d.requires_manual_refund AND d.refunded_at IS NULL
+            RETURNING d.id;
             """;
-        var ids = await connection.QueryAsync<Guid>(sql, new { Ids = dayIds.ToArray(), Note = note, AdminId = adminId, Now = nowUtc });
+        var ids = await connection.QueryAsync<Guid>(sql, new
+        {
+            Ids = amounts.Keys.ToArray(), Amounts = amounts.Values.ToArray(), Note = note, AdminId = adminId, Now = nowUtc
+        });
         return ids.ToList();
     }
 
