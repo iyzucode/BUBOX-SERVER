@@ -1,6 +1,6 @@
 # Deploy LUANNA ke VPS
 
-Satu VPS Ubuntu 24.04, Docker Compose, satu domain (`luanna.shop`) dengan HTTPS otomatis.
+Satu VPS Ubuntu 24.04, Docker Compose, satu domain (`mpasi-luanna.com`) dengan HTTPS otomatis.
 
 ```
 Internet ──443──► Caddy (HTTPS Let's Encrypt)
@@ -25,7 +25,7 @@ Yang terbuka ke internet hanya port 22 (SSH), 80, dan 443.
 ## 0. Sebelum mulai
 
 - [ ] Ganti password root VPS di panel penyedia (password lama sempat terlihat di screenshot).
-- [ ] Domain `luanna.shop`: buat record **A** `@` → IP VPS, dan **A** `www` → IP VPS.
+- [ ] Domain `mpasi-luanna.com`: buat record **A** `@` → IP VPS, dan **A** `www` → IP VPS.
       AAAA (IPv6) boleh ditambah setelah IPv6 VPS dipastikan berfungsi.
 - [ ] Siapkan: server key Midtrans (sandbox dulu), API key Resend, email untuk Let's Encrypt.
 
@@ -40,7 +40,7 @@ ssh-keygen -t ed25519 -C "luanna-vps"
 Login sebagai root, lalu buat user `deploy`:
 
 ```bash
-ssh root@202.10.42.121
+ssh root@72.62.197.216
 passwd                                   # ganti password root
 adduser deploy
 usermod -aG sudo deploy
@@ -49,7 +49,7 @@ nano /home/deploy/.ssh/authorized_keys   # tempel isi ~/.ssh/id_ed25519.pub dari
 chown -R deploy:deploy /home/deploy/.ssh && chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/authorized_keys
 ```
 
-**Di terminal lain**, pastikan `ssh deploy@202.10.42.121` berhasil dengan key. Baru setelah itu matikan login root & password:
+**Di terminal lain**, pastikan `ssh deploy@72.62.197.216` berhasil dengan key. Baru setelah itu matikan login root & password:
 
 ```bash
 sudo sed -i -E 's/^#?PermitRootLogin .*/PermitRootLogin no/; s/^#?PasswordAuthentication .*/PasswordAuthentication no/' /etc/ssh/sshd_config
@@ -119,7 +119,7 @@ docker compose -f docker-compose.prod.yml up -d --wait postgres
 ./scripts/migrate.sh                                   # 001 … 018, ±15 detik
 docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml ps
-curl https://luanna.shop/api/health
+curl https://mpasi-luanna.com/api/health
 ```
 
 Build pertama bisa 5–15 menit. Caddy mengambil sertifikat HTTPS otomatis begitu DNS mengarah ke VPS
@@ -141,10 +141,10 @@ Foto menu tidak ikut di seed: unggah ulang lewat halaman admin.
 
 | Layanan | Isi |
 |---|---|
-| Google Cloud → OAuth client (Web) | *Authorized JavaScript origins*: `https://luanna.shop` · *Authorized redirect URIs*: `https://luanna.shop/oauth-redirect` |
-| Midtrans dashboard → Payment Notification URL | `https://luanna.shop/api/Payment/MidtransNotification` |
-| Resend | Verifikasi domain `luanna.shop` (record SPF/DKIM di DNS), lalu `EMAIL_FROM_ADDRESS=noreply@luanna.shop` |
-| Google Maps (saat diaktifkan) | Key browser dibatasi HTTP referrer `https://luanna.shop/*`; key server dibatasi Geocoding API + IP VPS |
+| Google Cloud → OAuth client (Web) | *Authorized JavaScript origins*: `https://mpasi-luanna.com` · *Authorized redirect URIs*: `https://mpasi-luanna.com/oauth-redirect` |
+| Midtrans dashboard → Payment Notification URL | `https://mpasi-luanna.com/api/Payment/MidtransNotification` |
+| Resend | Verifikasi domain `mpasi-luanna.com` (record SPF/DKIM di DNS), lalu `EMAIL_FROM_ADDRESS=noreply@mpasi-luanna.com` |
+| Google Maps (saat diaktifkan) | Key browser dibatasi HTTP referrer `https://mpasi-luanna.com/*`; key server dibatasi Geocoding API + IP VPS |
 
 Uji alur bayar dengan **sandbox** di domain asli dulu. Setelah lancar, ganti `MIDTRANS_SERVER_KEY`
 dengan key production, set `MIDTRANS_IS_PRODUCTION=true`, lalu `docker compose ... up -d api`.
@@ -172,12 +172,12 @@ crontab -e
 
 - Salin backup ke luar VPS secara rutin (object storage S3-compatible dengan `rclone`, atau unduh ke komputer lain).
 - Uji restore sesekali ke database terpisah: backup yang tidak pernah diuji belum tentu bisa dipakai.
-- Pantau `https://luanna.shop/api/health` dengan UptimeRobot / Better Stack (gratis, notifikasi email/Telegram).
+- Pantau `https://mpasi-luanna.com/api/health` dengan UptimeRobot / Better Stack (gratis, notifikasi email/Telegram).
 - Log: `docker compose -f docker-compose.prod.yml logs -f api` (ukuran log dibatasi 5 × 10 MB per service).
 - Cek ruang disk: `df -h` dan `docker system df`.
 
 ## 8. Tahap lanjutan (setelah stabil)
 
 - **CI/CD**: GitHub Actions membangun image tiap tag rilis → simpan di GHCR → VPS cukup `pull` (tanpa build di server produksi, rollback per tag).
-- **Staging**: subdomain `staging.luanna.shop` dengan `.env` & database terpisah untuk uji sebelum produksi.
+- **Staging**: subdomain `staging.mpasi-luanna.com` dengan `.env` & database terpisah untuk uji sebelum produksi.
 - **Backup offsite otomatis** dan alert disk/CPU (mis. Netdata atau Better Stack).
