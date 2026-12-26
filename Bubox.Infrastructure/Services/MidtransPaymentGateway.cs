@@ -15,7 +15,7 @@ namespace Bubox.Infrastructure.Services;
 
 /// <summary>
 /// Midtrans Core API, khusus QRIS.
-/// Konfigurasi: Midtrans:ServerKey, Midtrans:IsProduction, Midtrans:QrisAcquirer (default "gopay").
+/// Konfigurasi: Midtrans:ServerKey, Midtrans:SignatureKey, Midtrans:IsProduction, Midtrans:QrisAcquirer (default "gopay").
 /// </summary>
 public class MidtransPaymentGateway(
     HttpClient httpClient,
@@ -38,6 +38,13 @@ public class MidtransPaymentGateway(
             return key;
         }
     }
+
+    // Kunci tanda tangan webhook ("Signature Secret Key" di dashboard, Settings > Access Keys).
+    // Akun Midtrans lama tidak punya kunci terpisah: tanda tangannya memakai ServerKey.
+    private string SignatureSecretKey =>
+        configuration["Midtrans:SignatureKey"] is { } key && !string.IsNullOrWhiteSpace(key)
+            ? key.Trim()
+            : ServerKey;
 
     // Midtrans:BaseUrl opsional, hanya untuk pengujian dengan mock server
     private string BaseUrl =>
@@ -171,7 +178,7 @@ public class MidtransPaymentGateway(
             return false;
         }
 
-        var raw = Encoding.UTF8.GetBytes(orderId + statusCode + grossAmount + ServerKey);
+        var raw = Encoding.UTF8.GetBytes(orderId + statusCode + grossAmount + SignatureSecretKey);
         var expected = Convert.ToHexStringLower(SHA512.HashData(raw));
 
         return CryptographicOperations.FixedTimeEquals(

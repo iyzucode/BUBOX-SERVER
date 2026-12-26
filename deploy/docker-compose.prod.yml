@@ -45,6 +45,7 @@ services:
       Jwt__Key: ${JWT_KEY:?JWT_KEY wajib diisi di .env}
       Cors__AllowedOrigins__0: https://${DOMAIN:?DOMAIN wajib diisi di .env}
       Midtrans__ServerKey: ${MIDTRANS_SERVER_KEY:?MIDTRANS_SERVER_KEY wajib diisi di .env}
+      Midtrans__SignatureKey: ${MIDTRANS_SIGNATURE_KEY:-}
       Midtrans__IsProduction: ${MIDTRANS_IS_PRODUCTION:-false}
       Email__Mode: ${EMAIL_MODE:-Smtp}
       Email__FromAddress: ${EMAIL_FROM_ADDRESS:?EMAIL_FROM_ADDRESS wajib diisi di .env}

@@ -147,7 +147,8 @@ Foto menu tidak ikut di seed: unggah ulang lewat halaman admin.
 | Google Maps (saat diaktifkan) | Key browser dibatasi HTTP referrer `https://mpasi-luanna.com/*`; key server dibatasi Geocoding API + IP VPS |
 
 Uji alur bayar dengan **sandbox** di domain asli dulu. Setelah lancar, ganti `MIDTRANS_SERVER_KEY`
-dengan key production, set `MIDTRANS_IS_PRODUCTION=true`, lalu `docker compose ... up -d api`.
+dengan key production, set `MIDTRANS_IS_PRODUCTION=true`, ganti juga `MIDTRANS_SIGNATURE_KEY` dengan
+*Signature Secret Key* production, lalu `docker compose ... up -d api`.
 
 ## 6. Rilis berikutnya
 

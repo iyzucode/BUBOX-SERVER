@@ -24,6 +24,8 @@ Jwt:
 # Midtrans__ServerKey dan Midtrans__IsProduction di server/docker-compose.
 Midtrans:
   ServerKey: ""
+  # Signature Secret Key dari dashboard; kosong = memakai ServerKey (akun Midtrans lama)
+  SignatureKey: ""
   IsProduction: false
   QrisAcquirer: "gopay"
 
