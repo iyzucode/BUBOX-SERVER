@@ -7,7 +7,13 @@
 	encode zstd gzip
 
 	# Batas ukuran body (foto profil maks. 2 MB, gambar menu base64 ±1,4 MB).
-	request_body {
+	# Materi Pengetahuan berupa PDF (maks. 10 MB), jadi batasnya lebih besar.
+	@pdf path /api/Knowledge/*
+	@bukanPdf not path /api/Knowledge/*
+	request_body @pdf {
+		max_size 12MB
+	}
+	request_body @bukanPdf {
 		max_size 5MB
 	}
 

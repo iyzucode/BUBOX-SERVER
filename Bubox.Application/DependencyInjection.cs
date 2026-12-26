@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<IDeliveryAdminService, DeliveryAdminService>();
         services.AddScoped<IOutletService, OutletService>();
         services.AddScoped<IHomeContentService, HomeContentService>();
+        services.AddScoped<IKnowledgeService, KnowledgeService>();
         return services;
     }
 }
