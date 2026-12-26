@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Bubox.Application.DTOs.Order;
 
 /// <summary>Kriteria Laporan Penjualan. Periode berlaku untuk tanggal bayar, tanggal refund, dan (porsi) tanggal kirim.</summary>
@@ -31,7 +33,33 @@ public record SalesTotalsDto(
     decimal? Cost,
     /// <summary>NetSales − Cost. Null = tidak berhak melihat.</summary>
     decimal? GrossProfit
-);
+)
+{
+    public static SalesTotalsDto Create(
+        int orders, int portions, decimal menuSales, decimal discount, decimal refund,
+        decimal deliveryFee, decimal serviceFee, decimal tax, decimal? cost)
+    {
+        var net = menuSales - discount - refund;
+        return new SalesTotalsDto(
+            orders, portions, menuSales, discount, refund, net,
+            AverageOrder: orders <= 0 ? 0 : Math.Round((menuSales - discount) / orders, 0, MidpointRounding.AwayFromZero),
+            deliveryFee, serviceFee, tax,
+            TotalReceived: net + deliveryFee + serviceFee + tax,
+            Cost: cost,
+            GrossProfit: net - cost);
+    }
+
+    public SalesTotalsDto Plus(SalesTotalsDto other) => Combine(other, 1);
+    public SalesTotalsDto Minus(SalesTotalsDto other) => Combine(other, -1);
+
+    private SalesTotalsDto Combine(SalesTotalsDto o, int sign) => Create(
+        Orders + sign * o.Orders, Portions + sign * o.Portions, MenuSales + sign * o.MenuSales, Discount + sign * o.Discount,
+        Refund + sign * o.Refund, DeliveryFee + sign * o.DeliveryFee, ServiceFee + sign * o.ServiceFee, Tax + sign * o.Tax,
+        Cost + sign * o.Cost);
+
+    [JsonIgnore]
+    public bool IsZero => this == Create(0, 0, 0, 0, 0, 0, 0, 0, Cost.HasValue ? 0 : null);
+}
 
 /// <summary>Semua angka menurut tanggal bayar / refund, kecuali Portions menurut tanggal kirim.</summary>
 public record SalesDailyDto(

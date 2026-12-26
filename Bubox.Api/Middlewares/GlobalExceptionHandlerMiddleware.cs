@@ -74,6 +74,9 @@ public class GlobalExceptionHandlerMiddleware(RequestDelegate next, ILogger<Glob
             OutletUnavailableException ex => (StatusCodes.Status400BadRequest, "OUTLET_UNAVAILABLE", ex.Message),
             InvalidHomeContentException ex => (StatusCodes.Status400BadRequest, "INVALID_HOME_CONTENT", ex.Message),
             HomeContentNotFoundException ex => (StatusCodes.Status404NotFound, "HOME_CONTENT_NOT_FOUND", ex.Message),
+            InvalidBookClosingException ex => (StatusCodes.Status400BadRequest, "INVALID_BOOK_CLOSING", ex.Message),
+            BookClosingNotFoundException ex => (StatusCodes.Status404NotFound, "BOOK_CLOSING_NOT_FOUND", ex.Message),
+            BookClosingConflictException ex => (StatusCodes.Status409Conflict, "BOOK_CLOSING_CONFLICT", ex.Message),
             UnauthorizedAccessException ex => (StatusCodes.Status401Unauthorized, "UNAUTHORIZED", ex.Message),
             _ => (StatusCodes.Status500InternalServerError, "INTERNAL_SERVER_ERROR", "Terjadi kesalahan pada server.")
         };

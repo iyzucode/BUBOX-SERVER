@@ -9,12 +9,14 @@ public class MenuCostRepository(IDbConnectionFactory connectionFactory) : IMenuC
     public async Task<IReadOnlyList<MenuCostRow>> GetAllAsync()
     {
         using var connection = connectionFactory.CreateConnection();
+        // Menu yang sudah dihapus tetap ikut bila masih ada porsi terjual tanpa HPP, karena menghalangi tutup buku
         const string sql = """
             SELECT m.id AS MenuId, m.name AS MenuName, k.name AS CategoryName,
                    m.price AS Price, m.cost_price AS Cost, m.is_active AS IsActive
             FROM menus m
             JOIN rf_menu_categories k ON k.id = m.category_id
             WHERE NOT m.is_deleted
+               OR EXISTS (SELECT 1 FROM order_items i WHERE i.menu_id = m.id AND i.unit_cost IS NULL)
             ORDER BY k.name, m.name;
             """;
         return (await connection.QueryAsync<MenuCostRow>(sql)).ToList();
@@ -29,7 +31,7 @@ public class MenuCostRepository(IDbConnectionFactory connectionFactory) : IMenuC
                 UPDATE menus m
                 SET cost_price = v.cost
                 FROM unnest(@Ids::uuid[], @Costs::numeric[]) AS v(id, cost)
-                WHERE m.id = v.id AND NOT m.is_deleted
+                WHERE m.id = v.id
                 RETURNING m.id, m.cost_price
             )
             UPDATE order_items i

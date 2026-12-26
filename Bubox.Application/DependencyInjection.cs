@@ -20,7 +20,9 @@ public static class DependencyInjection
         services.AddScoped<IOrderAdminService, OrderAdminService>();
         services.AddScoped<IAdminOrderBoardService, AdminOrderBoardService>();
         services.AddScoped<IKitchenService, KitchenService>();
+        services.AddScoped<SalesReportCalculator>();
         services.AddScoped<ISalesReportService, SalesReportService>();
+        services.AddScoped<IBookClosingService, BookClosingService>();
         services.AddScoped<IMenuCostService, MenuCostService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IVoucherService, VoucherService>();
